@@ -1,0 +1,304 @@
+"""Request and response shapes. JSON uses camelCase, so the frontend's data shape carries over."""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from typing import Annotated, Any, Literal
+
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
+from pydantic.alias_generators import to_camel
+
+
+def _as_utc(value: datetime) -> datetime:
+    return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+
+
+UtcDateTime = Annotated[datetime, AfterValidator(_as_utc)]
+
+Theme = Literal["dark", "light"]
+Accent = Literal["en-US", "en-GB", "en-IN", "en-AU"]
+StepStatus = Literal["pending", "in_progress", "completed"]
+AssessStatus = Literal["not_attempted", "in_progress", "completed", "skipped"]
+TaskFormat = Literal["code", "screenshot", "text"]
+Bucket = Literal["skill", "subject", "object"]
+InterviewCategory = Literal["technical", "hr", "behavioral", "general"]
+InterviewDifficulty = Literal["beginner", "intermediate", "advanced"]
+InterviewRole = Literal["python", "java", "frontend", "backend", "fullstack", "aiml", "data"]
+
+
+class CamelModel(BaseModel):
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True, from_attributes=True)
+
+
+# ---- Accounts ----
+
+class RegisterIn(CamelModel):
+    email: str = Field(min_length=3, max_length=254)
+    password: str = Field(min_length=6, max_length=128)
+    name: str = Field(min_length=2, max_length=120)
+
+
+class LoginIn(CamelModel):
+    email: str = Field(min_length=3, max_length=254)
+    password: str = Field(min_length=1, max_length=128)
+
+
+class UserOut(CamelModel):
+    email: str
+    name: str
+    country: str
+    mobile: str
+    dob: str
+    gender: str
+    active_seconds: int
+    created_at: UtcDateTime
+
+
+class ProfileIn(CamelModel):
+    name: str | None = Field(default=None, min_length=2, max_length=120)
+    country: str | None = Field(default=None, max_length=80)
+    mobile: str | None = Field(default=None, max_length=32)
+    dob: str | None = Field(default=None, max_length=20)
+    gender: str | None = Field(default=None, max_length=32)
+
+
+class PasswordChangeIn(CamelModel):
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=6, max_length=128)
+
+
+class TokenOut(CamelModel):
+    access_token: str
+    token_type: str = "bearer"
+    user: UserOut
+
+
+class PreferencesModel(CamelModel):
+    theme: Theme = "dark"
+    read_aloud: bool = True
+    voice_search: bool = True
+    large_text: bool = False
+    read_aloud_accent: Accent = "en-US"
+    interview_voice: bool = True
+
+
+# ---- Journeys ----
+
+class McqItem(CamelModel):
+    question: str = Field(min_length=1, max_length=1000)
+    options: list[str] = Field(min_length=2, max_length=6)
+    answer: int = Field(ge=0)
+    explanation: str = Field(default="", max_length=2000)
+
+    @model_validator(mode="after")
+    def answer_in_range(self) -> McqItem:
+        if self.answer >= len(self.options):
+            raise ValueError("answer must be the index of one of the options")
+        return self
+
+
+class ChatMessage(CamelModel):
+    role: Literal["user", "ai"]
+    text: str = Field(max_length=4000)
+    diagram: str | None = Field(default=None, max_length=60)
+
+
+class StepIn(CamelModel):
+    number: int = Field(ge=1, le=200)
+    title: str = Field(min_length=1, max_length=300)
+    objective: str = Field(default="", max_length=2000)
+    lesson: dict[str, Any] = Field(default_factory=dict)
+    activity: str = Field(default="", max_length=4000)
+    instructions: list[str] = Field(default_factory=list, max_length=50)
+    expected_output: str = Field(default="", max_length=2000)
+    skills: list[str] = Field(default_factory=list, max_length=30)
+    mcq: list[McqItem] = Field(default_factory=list, max_length=30)
+    tasks: list[dict[str, Any]] | None = None
+
+
+class StepOut(CamelModel):
+    id: str
+    number: int
+    title: str
+    objective: str
+    lesson: dict[str, Any]
+    activity: str
+    instructions: list[str]
+    expected_output: str
+    skills: list[str]
+    mcq: list[dict[str, Any]]
+    tasks: list[dict[str, Any]] | None
+    status: StepStatus
+    completed_at: UtcDateTime | None
+    bookmarked: bool
+    notes: str
+    mcq_status: AssessStatus
+    mcq_score: int | None
+    mcq_attempts: int
+    task_notes: list[str]
+    task_score: int | None
+    task_feedback: list[str]
+    task_attempts: int
+    summary: str | None
+    chat: list[dict[str, Any]]
+
+
+class JourneyCreate(CamelModel):
+    topic: str = Field(min_length=1, max_length=200)
+    description: str = Field(default="", max_length=2000)
+    difficulty: str = Field(min_length=1, max_length=40)
+    bucket: Bucket | None = None
+    track: str | None = Field(default=None, max_length=80)
+    task_format: TaskFormat | None = None
+    certified: bool = False
+    steps: list[StepIn] = Field(min_length=1, max_length=60)
+
+    @model_validator(mode="after")
+    def unique_step_numbers(self) -> JourneyCreate:
+        numbers = [step.number for step in self.steps]
+        if len(set(numbers)) != len(numbers):
+            raise ValueError("step numbers must be unique")
+        return self
+
+
+class JourneyOut(CamelModel):
+    id: str
+    topic: str
+    description: str
+    difficulty: str
+    bucket: Bucket | None
+    track: str | None
+    task_format: TaskFormat | None
+    certified: bool
+    final_score: int | None
+    final_task_score: int | None
+    final_task_notes: list[str]
+    final_task_feedback: list[str]
+    final_mcq_attempts: int
+    final_task_attempts: int
+    created_at: UtcDateTime
+    steps: list[StepOut]
+
+
+class StepUpdate(CamelModel):
+    """Only the fields sent are changed. A score also counts as one attempt."""
+    status: StepStatus | None = None
+    bookmarked: bool | None = None
+    notes: str | None = Field(default=None, max_length=5000)
+    summary: str | None = Field(default=None, max_length=5000)
+    chat: list[ChatMessage] | None = Field(default=None, max_length=200)
+    mcq_status: AssessStatus | None = None
+    mcq_score: int | None = Field(default=None, ge=0, le=5)
+    task_notes: list[str] | None = Field(default=None, max_length=50)
+    task_score: int | None = Field(default=None, ge=0, le=10)
+    task_feedback: list[str] | None = Field(default=None, max_length=50)
+
+
+class FinalMcqIn(CamelModel):
+    score: int = Field(ge=0, le=20)
+
+
+class FinalTaskIn(CamelModel):
+    score: int = Field(ge=0, le=30)
+    notes: list[str] = Field(default_factory=list, max_length=50)
+    feedback: list[str] = Field(default_factory=list, max_length=50)
+
+
+# ---- Reminders ----
+
+class ReminderIn(CamelModel):
+    title: str = Field(min_length=1, max_length=300)
+    at: UtcDateTime
+
+
+class ReminderOut(CamelModel):
+    id: str
+    title: str
+    at: UtcDateTime
+
+
+# ---- AI Mock Interview ----
+
+class InterviewConfigIn(CamelModel):
+    category: InterviewCategory
+    category_label: str | None = Field(default=None, max_length=120)
+    difficulty: InterviewDifficulty
+    difficulty_label: str | None = Field(default=None, max_length=120)
+    role: InterviewRole | None = None
+    role_label: str | None = Field(default=None, max_length=120)
+    count: int = Field(ge=1, le=15)
+    notes: list[str] | None = Field(default=None, max_length=10)
+
+
+class InterviewQuestionIn(CamelModel):
+    # "model_answer" starts with Pydantic's reserved "model_" prefix, so allow it explicitly.
+    model_config = ConfigDict(protected_namespaces=())
+
+    id: str = Field(min_length=1, max_length=120)
+    text: str = Field(min_length=1, max_length=1000)
+    category: InterviewCategory
+    difficulty: InterviewDifficulty
+    role: InterviewRole | None = None
+    model_answer: str = Field(default="", max_length=4000)
+
+
+class InterviewCreate(CamelModel):
+    config: InterviewConfigIn
+    questions: list[InterviewQuestionIn] = Field(min_length=1, max_length=15)
+
+    @model_validator(mode="after")
+    def check_questions(self) -> InterviewCreate:
+        if len(self.questions) != self.config.count:
+            raise ValueError("the number of questions must match the configured count")
+        ids = [question.id for question in self.questions]
+        if len(set(ids)) != len(ids):
+            raise ValueError("question ids must be unique")
+        return self
+
+
+class AnswerIn(CamelModel):
+    question_id: str = Field(min_length=1, max_length=120)
+    text: str = Field(default="", max_length=10000)
+    timed_out: bool = False
+
+
+class ProgressIn(CamelModel):
+    index: int = Field(ge=0, le=14)
+    reviewing: bool = False
+
+
+class InterviewPatch(CamelModel):
+    """Saves progress. `answers` is the complete list of answers so far."""
+    answers: list[AnswerIn] | None = Field(default=None, max_length=15)
+    progress: ProgressIn | None = None
+
+
+class QuestionEvaluationOut(CamelModel):
+    relevance: int
+    accuracy: int | None
+    completeness: int
+    clarity: int
+    overall: int
+    strengths: list[str]
+    missing_concepts: list[str]
+    suggestions: list[str]
+    stronger_example: str
+
+
+class AnswerOut(CamelModel):
+    question_id: str
+    text: str
+    timed_out: bool
+    evaluation: QuestionEvaluationOut | None = None
+
+
+class InterviewOut(CamelModel):
+    id: str
+    config: InterviewConfigIn
+    questions: list[InterviewQuestionIn]
+    answers: list[AnswerOut]
+    progress: ProgressIn | None
+    started_at: UtcDateTime
+    completed_at: UtcDateTime | None
+    abandoned_at: UtcDateTime | None
+    overall: float | None
+    evaluator: Literal["mock", "ai"]
