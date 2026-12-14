@@ -4,3 +4,4 @@ sqlalchemy==2.0.35
 pydantic==2.9.2
 pyjwt==2.9.0
 psycopg[binary]==3.2.3
+alembic==1.13.3

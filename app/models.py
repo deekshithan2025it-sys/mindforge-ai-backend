@@ -57,6 +57,10 @@ class Journey(Base):
     final_task_feedback: Mapped[list[str]] = mapped_column(JSON, default=list)
     final_mcq_attempts: Mapped[int] = mapped_column(Integer, default=0)
     final_task_attempts: Mapped[int] = mapped_column(Integer, default=0)
+    attempt: Mapped[int] = mapped_column(Integer, default=1)
+    previous_attempt_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    closed: Mapped[bool] = mapped_column(Boolean, default=False)
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     owner: Mapped[User] = relationship(back_populates="journeys")

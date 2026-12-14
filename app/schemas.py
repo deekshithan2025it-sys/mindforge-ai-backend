@@ -23,6 +23,7 @@ Bucket = Literal["skill", "subject", "object"]
 InterviewCategory = Literal["technical", "hr", "behavioral", "general"]
 InterviewDifficulty = Literal["beginner", "intermediate", "advanced"]
 InterviewRole = Literal["python", "java", "frontend", "backend", "fullstack", "aiml", "data"]
+FontFamily = Literal["default", "serif", "palatino", "verdana", "trebuchet", "arial", "mono", "courier"]
 
 
 class CamelModel(BaseModel):
@@ -79,6 +80,18 @@ class PreferencesModel(CamelModel):
     large_text: bool = False
     read_aloud_accent: Accent = "en-US"
     interview_voice: bool = True
+    language: str = Field(default="English", min_length=1, max_length=40)
+    font_size: int = Field(default=16, ge=12, le=24)
+    font_family: FontFamily = "default"
+
+
+class ActivityIn(CamelModel):
+    # Seconds of active use since the last save. The server adds them to the total.
+    seconds: int = Field(ge=0, le=3600)
+
+
+class ActivityOut(CamelModel):
+    active_seconds: int
 
 
 # ---- Journeys ----
@@ -150,6 +163,8 @@ class JourneyCreate(CamelModel):
     track: str | None = Field(default=None, max_length=80)
     task_format: TaskFormat | None = None
     certified: bool = False
+    attempt: int = Field(default=1, ge=1, le=99)
+    previous_attempt_id: str | None = Field(default=None, max_length=36)
     steps: list[StepIn] = Field(min_length=1, max_length=60)
 
     @model_validator(mode="after")
@@ -175,6 +190,10 @@ class JourneyOut(CamelModel):
     final_task_feedback: list[str]
     final_mcq_attempts: int
     final_task_attempts: int
+    attempt: int
+    previous_attempt_id: str | None
+    closed: bool
+    closed_at: UtcDateTime | None
     created_at: UtcDateTime
     steps: list[StepOut]
 

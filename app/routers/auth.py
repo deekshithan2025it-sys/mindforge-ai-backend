@@ -10,7 +10,7 @@ from sqlalchemy.exc import IntegrityError
 
 from ..deps import CurrentUser, DbSession
 from ..models import User
-from ..schemas import LoginIn, PasswordChangeIn, PreferencesModel, ProfileIn, RegisterIn, TokenOut, UserOut
+from ..schemas import ActivityIn, ActivityOut, LoginIn, PasswordChangeIn, PreferencesModel, ProfileIn, RegisterIn, TokenOut, UserOut
 from ..security import create_access_token, hash_password, verify_password
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -89,6 +89,14 @@ def replace_preferences(payload: PreferencesModel, user: CurrentUser, db: DbSess
     user.preferences = payload.model_dump(by_alias=True)
     db.commit()
     return payload
+
+
+@router.post("/activity", response_model=ActivityOut)
+def add_activity(payload: ActivityIn, user: CurrentUser, db: DbSession) -> ActivityOut:
+    # The client sends the seconds since its last save; the server keeps the running total.
+    user.active_seconds = (user.active_seconds or 0) + payload.seconds
+    db.commit()
+    return ActivityOut(active_seconds=user.active_seconds)
 
 
 @router.put("/password", status_code=status.HTTP_204_NO_CONTENT)

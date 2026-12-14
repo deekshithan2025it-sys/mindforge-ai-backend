@@ -42,6 +42,8 @@ def create_journey(payload: JourneyCreate, user: CurrentUser, db: DbSession) -> 
         track=payload.track,
         task_format=payload.task_format,
         certified=payload.certified,
+        attempt=payload.attempt,
+        previous_attempt_id=payload.previous_attempt_id,
     )
     for item in sorted(payload.steps, key=lambda step: step.number):
         journey.steps.append(
@@ -112,6 +114,18 @@ def update_step(journey_id: str, number: int, payload: StepUpdate, user: Current
     db.commit()
     db.refresh(step)
     return StepOut.model_validate(step)
+
+
+@router.post("/{journey_id}/close", response_model=JourneyOut)
+def close_journey(journey_id: str, user: CurrentUser, db: DbSession) -> JourneyOut:
+    # Closing is one-way and idempotent: a second call keeps the original closed_at.
+    journey = _owned_journey(db, user, journey_id)
+    if not journey.closed:
+        journey.closed = True
+        journey.closed_at = utcnow()
+        db.commit()
+        db.refresh(journey)
+    return JourneyOut.model_validate(journey)
 
 
 @router.post("/{journey_id}/final-mcq", response_model=JourneyOut)
