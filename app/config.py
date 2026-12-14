@@ -5,10 +5,18 @@ import os
 import secrets
 from dataclasses import dataclass
 from functools import lru_cache
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+# backend/.env holds local settings. Real environment variables (set by the host or the
+# test setup) always win over the file, so production and tests are not affected.
+load_dotenv(Path(__file__).resolve().parents[1] / ".env", override=False)
 
 
 # Local development database. Create it once; see README.md for the commands.
 DEFAULT_DATABASE_URL = "postgresql+psycopg://mindforge:mindforge@localhost:5432/mindforge"
+DEFAULT_AI_MODEL = "claude-sonnet-5-5"
 
 
 def _split_csv(value: str) -> tuple[str, ...]:
@@ -30,6 +38,9 @@ class Settings:
     jwt_algorithm: str
     token_minutes: int
     cors_origins: tuple[str, ...]
+    # Empty means AI features are off and the app uses its built-in offline behaviour.
+    anthropic_api_key: str
+    anthropic_model: str
 
 
 @lru_cache
@@ -48,4 +59,6 @@ def get_settings() -> Settings:
         jwt_algorithm="HS256",
         token_minutes=int(os.getenv("TOKEN_MINUTES", str(60 * 24 * 7))),
         cors_origins=_split_csv(os.getenv("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173")),
+        anthropic_api_key=os.getenv("ANTHROPIC_API_KEY", "").strip(),
+        anthropic_model=os.getenv("ANTHROPIC_MODEL", DEFAULT_AI_MODEL).strip() or DEFAULT_AI_MODEL,
     )

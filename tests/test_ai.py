@@ -1,0 +1,103 @@
+"""AI endpoints: the server holds the key, and the calls are made without a real network request."""
+from dataclasses import replace
+
+import pytest
+
+from app.config import get_settings
+from app.services import ai as ai_service
+from app.services.ai import AIError, AIUnavailable
+
+PAYLOAD = {
+    "system": "You are a tutor.",
+    "messages": [{"role": "user", "content": "What is a list?"}],
+    "maxTokens": 300,
+}
+
+
+def test_status_is_off_without_a_key(client, headers, monkeypatch):
+    monkeypatch.setattr("app.routers.ai.ai_enabled", lambda: False)
+    response = client.get("/api/v1/ai/status", headers=headers)
+    assert response.status_code == 200
+    assert response.json() == {"enabled": False}
+
+
+def test_status_is_on_with_a_key(client, headers, monkeypatch):
+    monkeypatch.setattr("app.routers.ai.ai_enabled", lambda: True)
+    assert client.get("/api/v1/ai/status", headers=headers).json() == {"enabled": True}
+
+
+def test_messages_return_the_model_text(client, headers, monkeypatch):
+    seen = {}
+
+    def fake_complete(system, messages, max_tokens):
+        seen.update(system=system, messages=messages, max_tokens=max_tokens)
+        return "A list is ordered and changeable."
+
+    monkeypatch.setattr("app.routers.ai.complete", fake_complete)
+    response = client.post("/api/v1/ai/messages", json=PAYLOAD, headers=headers)
+    assert response.status_code == 200, response.text
+    assert response.json() == {"text": "A list is ordered and changeable."}
+    assert seen["system"] == "You are a tutor."
+    assert seen["messages"] == [{"role": "user", "content": "What is a list?"}]
+    assert seen["max_tokens"] == 300
+
+
+def test_messages_say_503_when_ai_is_not_configured(client, headers, monkeypatch):
+    def unavailable(*_args):
+        raise AIUnavailable("not configured")
+
+    monkeypatch.setattr("app.routers.ai.complete", unavailable)
+    response = client.post("/api/v1/ai/messages", json=PAYLOAD, headers=headers)
+    assert response.status_code == 503
+
+
+def test_messages_say_502_when_the_upstream_fails(client, headers, monkeypatch):
+    def failing(*_args):
+        raise AIError("status 500")
+
+    monkeypatch.setattr("app.routers.ai.complete", failing)
+    response = client.post("/api/v1/ai/messages", json=PAYLOAD, headers=headers)
+    assert response.status_code == 502
+
+
+def test_messages_need_sign_in(client):
+    assert client.post("/api/v1/ai/messages", json=PAYLOAD).status_code == 401
+    assert client.get("/api/v1/ai/status").status_code == 401
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"maxTokens": 5000},
+        {"messages": []},
+        {"messages": [{"role": "system", "content": "x"}]},
+    ],
+)
+def test_messages_reject_bad_input(client, headers, monkeypatch, change):
+    monkeypatch.setattr("app.routers.ai.complete", lambda *_: "unused")
+    response = client.post("/api/v1/ai/messages", json={**PAYLOAD, **change}, headers=headers)
+    assert response.status_code == 422
+
+
+def test_service_sends_the_key_to_anthropic_only_on_the_server(monkeypatch):
+    sent = {}
+
+    class FakeResponse:
+        status_code = 200
+
+        def json(self):
+            return {"content": [{"type": "text", "text": "Hello"}, {"type": "text", "text": " there"}]}
+
+    def fake_post(url, headers, json, timeout):
+        sent.update(url=url, headers=headers, body=json)
+        return FakeResponse()
+
+    monkeypatch.setattr(ai_service, "get_settings", lambda: replace(get_settings(), anthropic_api_key="test-key", anthropic_model="test-model"))
+    monkeypatch.setattr(ai_service.httpx, "post", fake_post)
+
+    text = ai_service.complete("sys", [{"role": "user", "content": "hi"}], 100)
+    assert text == "Hello there"
+    assert sent["url"] == "https://api.anthropic.com/v1/messages"
+    assert sent["headers"]["x-api-key"] == "test-key"
+    assert sent["body"]["model"] == "test-model"
+    assert sent["body"]["max_tokens"] == 100

@@ -94,6 +94,27 @@ class ActivityOut(CamelModel):
     active_seconds: int
 
 
+class AiMessageIn(CamelModel):
+    role: Literal["user", "assistant"]
+    # Plain text, or content blocks (text and base64 images) for marking screenshots.
+    content: Annotated[str, Field(max_length=20000)] | Annotated[list[dict[str, Any]], Field(max_length=8)]
+
+
+class AiMessagesIn(CamelModel):
+    system: str = Field(default="", max_length=20000)
+    messages: list[AiMessageIn] = Field(min_length=1, max_length=40)
+    # 4000 covers the longest lesson generation the app asks for.
+    max_tokens: int = Field(default=900, ge=1, le=4000)
+
+
+class AiMessagesOut(CamelModel):
+    text: str
+
+
+class AiStatusOut(CamelModel):
+    enabled: bool
+
+
 # ---- Journeys ----
 
 class McqItem(CamelModel):
