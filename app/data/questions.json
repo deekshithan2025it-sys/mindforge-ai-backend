@@ -1,0 +1,818 @@
+[
+  {
+    "id": "technical-beginner-1",
+    "category": "technical",
+    "difficulty": "beginner",
+    "role": null,
+    "text": "What is the difference between a compiler and an interpreter?",
+    "modelAnswer": "A compiler translates the whole program into machine code before it runs, so errors are found earlier and the program runs fast. An interpreter translates and runs code line by line, which is more flexible during development but usually slower."
+  },
+  {
+    "id": "technical-beginner-2",
+    "category": "technical",
+    "difficulty": "beginner",
+    "role": null,
+    "text": "What is version control and why do teams use Git?",
+    "modelAnswer": "Version control records every change to files over time, so you can see history, undo mistakes and work in parallel. Git does this with commits and branches, which lets teams merge work safely."
+  },
+  {
+    "id": "technical-beginner-3",
+    "category": "technical",
+    "difficulty": "beginner",
+    "role": null,
+    "text": "What is the difference between a variable and a constant?",
+    "modelAnswer": "A variable holds a value that can change during execution. A constant is set once and must not change. Constants make intent clear and prevent accidental changes."
+  },
+  {
+    "id": "technical-beginner-4",
+    "category": "technical",
+    "difficulty": "beginner",
+    "role": null,
+    "text": "What is an API, and how would you explain it to a non-technical colleague?",
+    "modelAnswer": "An API is a defined set of rules that lets one program request data or actions from another. It is like a restaurant menu: you choose from a fixed list without needing to know how the kitchen works."
+  },
+  {
+    "id": "technical-beginner-5",
+    "category": "technical",
+    "difficulty": "beginner",
+    "role": null,
+    "text": "What does debugging mean, and what steps do you take?",
+    "modelAnswer": "Debugging means finding and fixing the cause of unexpected behaviour. I reproduce the problem, read the error message, narrow down where it happens with logs or a debugger, test a fix and check that nothing else broke."
+  },
+  {
+    "id": "technical-intermediate-1",
+    "category": "technical",
+    "difficulty": "intermediate",
+    "role": null,
+    "text": "Explain the difference between SQL and NoSQL databases and when you would choose each.",
+    "modelAnswer": "SQL databases store structured tables with a fixed schema and strong consistency, which suits data with clear relationships such as orders and payments. NoSQL databases offer flexible schemas and easy horizontal scaling, which suits large volumes of varied or document-like data."
+  },
+  {
+    "id": "technical-intermediate-2",
+    "category": "technical",
+    "difficulty": "intermediate",
+    "role": null,
+    "text": "What is the time complexity of binary search, and why?",
+    "modelAnswer": "Binary search runs in O(log n) time because each comparison halves the remaining search space. A sorted list of a million items needs about 20 comparisons."
+  },
+  {
+    "id": "technical-intermediate-3",
+    "category": "technical",
+    "difficulty": "intermediate",
+    "role": null,
+    "text": "What is the difference between authentication and authorisation?",
+    "modelAnswer": "Authentication confirms who a user is, usually by checking credentials. Authorisation decides what that authenticated user is allowed to do, such as reading or deleting a record."
+  },
+  {
+    "id": "technical-intermediate-4",
+    "category": "technical",
+    "difficulty": "intermediate",
+    "role": null,
+    "text": "How does caching improve performance, and what are its risks?",
+    "modelAnswer": "Caching stores the results of expensive operations so that later requests are served faster. The risks are stale data, which needs an invalidation strategy, and the extra memory it uses."
+  },
+  {
+    "id": "technical-intermediate-5",
+    "category": "technical",
+    "difficulty": "intermediate",
+    "role": null,
+    "text": "What is unit testing, and how does it differ from integration testing?",
+    "modelAnswer": "Unit tests check one function or component in isolation, usually with its dependencies replaced. Integration tests check that several parts work together, such as a service and its database. Unit tests are fast and pinpoint faults; integration tests catch problems at the boundaries."
+  },
+  {
+    "id": "technical-advanced-1",
+    "category": "technical",
+    "difficulty": "advanced",
+    "role": null,
+    "text": "How would you design a system to handle a sudden tenfold spike in traffic?",
+    "modelAnswer": "I would make the stateless layers horizontally scalable behind a load balancer, cache frequent reads, use queues to absorb write bursts, and set autoscaling and rate limits. I would load-test first to find the real bottleneck, which is often the database."
+  },
+  {
+    "id": "technical-advanced-2",
+    "category": "technical",
+    "difficulty": "advanced",
+    "role": null,
+    "text": "Explain the CAP theorem and its practical meaning.",
+    "modelAnswer": "In a distributed system that can suffer network partitions, you must choose between consistency and availability during a partition. A banking ledger favours consistency, while a social feed may favour availability and accept briefly stale data."
+  },
+  {
+    "id": "technical-advanced-3",
+    "category": "technical",
+    "difficulty": "advanced",
+    "role": null,
+    "text": "How would you find and fix a memory leak in a long-running service?",
+    "modelAnswer": "I would confirm the growth by monitoring memory over time, take heap snapshots at intervals and compare them to find objects that keep accumulating, often caches or listeners that are never removed. Then I would fix the retention path and verify memory stays flat under load."
+  },
+  {
+    "id": "technical-advanced-4",
+    "category": "technical",
+    "difficulty": "advanced",
+    "role": null,
+    "text": "What trade-offs do you consider when choosing between microservices and a monolith?",
+    "modelAnswer": "Microservices allow independent deployment and scaling, but add network complexity, distributed data problems and operational cost. A monolith is simpler to build and debug. I would usually start with a modular monolith unless team size and scaling needs clearly justify splitting."
+  },
+  {
+    "id": "technical-advanced-5",
+    "category": "technical",
+    "difficulty": "advanced",
+    "role": null,
+    "text": "How would you keep a critical production API secure and reliable?",
+    "modelAnswer": "I would enforce authentication and least-privilege authorisation, validate all input, use TLS, apply rate limits, log and monitor with alerts, and deploy with health checks and rollback. I would also run regular security reviews and dependency scans."
+  },
+  {
+    "id": "hr-beginner-1",
+    "category": "hr",
+    "difficulty": "beginner",
+    "role": null,
+    "text": "Tell me about yourself.",
+    "modelAnswer": "I am a [role] with experience in [area]. Recently I [key achievement]. I am looking for a role where I can [goal]. Keep it to about a minute: background, strongest skill, and why this role."
+  },
+  {
+    "id": "hr-beginner-2",
+    "category": "hr",
+    "difficulty": "beginner",
+    "role": null,
+    "text": "Why do you want to work for this company?",
+    "modelAnswer": "I have followed the company's work in [area] and admire [specific thing]. My skills in [skill] match what the team needs, and I want to grow in an environment focused on [value]."
+  },
+  {
+    "id": "hr-beginner-3",
+    "category": "hr",
+    "difficulty": "beginner",
+    "role": null,
+    "text": "What are your greatest strengths?",
+    "modelAnswer": "My main strength is [skill], which I showed when [brief example with a result]. I back up each strength with a real example rather than just naming it."
+  },
+  {
+    "id": "hr-beginner-4",
+    "category": "hr",
+    "difficulty": "beginner",
+    "role": null,
+    "text": "Where do you see yourself in five years?",
+    "modelAnswer": "I see myself deepening my expertise in [area], taking on more responsibility such as leading small projects, and contributing to the team's success, ideally growing with this company."
+  },
+  {
+    "id": "hr-beginner-5",
+    "category": "hr",
+    "difficulty": "beginner",
+    "role": null,
+    "text": "What motivates you at work?",
+    "modelAnswer": "I am motivated by solving problems that matter and seeing my work help people. Clear goals, chances to learn and a supportive team keep me engaged."
+  },
+  {
+    "id": "hr-intermediate-1",
+    "category": "hr",
+    "difficulty": "intermediate",
+    "role": null,
+    "text": "How do you handle feedback that you disagree with?",
+    "modelAnswer": "I listen fully and ask clarifying questions, then consider whether the feedback is valid. If I still disagree, I explain my reasoning respectfully, agree on a way forward, and stay open to changing my view."
+  },
+  {
+    "id": "hr-intermediate-2",
+    "category": "hr",
+    "difficulty": "intermediate",
+    "role": null,
+    "text": "What are your salary expectations?",
+    "modelAnswer": "Based on my research of market rates for this role and my experience, I am looking for a range of [range]. I am also open to discussing the full package and growth opportunities."
+  },
+  {
+    "id": "hr-intermediate-3",
+    "category": "hr",
+    "difficulty": "intermediate",
+    "role": null,
+    "text": "How do you prioritise when several urgent tasks compete?",
+    "modelAnswer": "I list the tasks, assess their impact and deadlines, clarify expectations with the people involved, and tackle the highest-impact items first. I communicate any delays early."
+  },
+  {
+    "id": "hr-intermediate-4",
+    "category": "hr",
+    "difficulty": "intermediate",
+    "role": null,
+    "text": "Why are you looking to leave your current job?",
+    "modelAnswer": "I am looking for more [growth, scope or challenge]. I have valued my time there and learned a lot, but I want to work on [type of work] where I can contribute more."
+  },
+  {
+    "id": "hr-intermediate-5",
+    "category": "hr",
+    "difficulty": "intermediate",
+    "role": null,
+    "text": "How would you contribute to our team culture?",
+    "modelAnswer": "I would be a reliable colleague, share knowledge openly, help newcomers and bring a constructive attitude to meetings, while respecting different working styles."
+  },
+  {
+    "id": "hr-advanced-1",
+    "category": "hr",
+    "difficulty": "advanced",
+    "role": null,
+    "text": "Why should we hire you over other candidates?",
+    "modelAnswer": "I combine [skill A] with [skill B], which I have shown through [result]. I understand the challenge in [area] you described and have a clear plan for my first 90 days to contribute early."
+  },
+  {
+    "id": "hr-advanced-2",
+    "category": "hr",
+    "difficulty": "advanced",
+    "role": null,
+    "text": "How do you handle a team that is underperforming?",
+    "modelAnswer": "I first find the cause through conversations about workload, skills and blockers. Then I agree on clear goals, give people the support and coaching they need, and track progress openly."
+  },
+  {
+    "id": "hr-advanced-3",
+    "category": "hr",
+    "difficulty": "advanced",
+    "role": null,
+    "text": "How do you keep up with developments in your field?",
+    "modelAnswer": "I read industry publications, take targeted courses, build small projects to test new tools, and learn from peers. I apply what I learn to real work so it sticks."
+  },
+  {
+    "id": "hr-advanced-4",
+    "category": "hr",
+    "difficulty": "advanced",
+    "role": null,
+    "text": "What would you do in your first 90 days in this role?",
+    "modelAnswer": "First I would listen and learn: meet stakeholders, understand the processes and find the current pain points. Then I would deliver a small early win and propose a prioritised plan for the larger improvements."
+  },
+  {
+    "id": "hr-advanced-5",
+    "category": "hr",
+    "difficulty": "advanced",
+    "role": null,
+    "text": "Describe a professional decision you would now make differently.",
+    "modelAnswer": "I once committed to a delivery date without checking the team's capacity. Now I estimate with the team first and raise risks earlier. That lesson changed how I plan every project."
+  },
+  {
+    "id": "behavioral-beginner-1",
+    "category": "behavioral",
+    "difficulty": "beginner",
+    "role": null,
+    "text": "Describe a time you worked well in a team.",
+    "modelAnswer": "Situation: a university project group. Task: deliver a report on time. Action: I took the data analysis, kept everyone updated in a shared tracker and checked each section. Result: we delivered on time and earned the top mark in the class."
+  },
+  {
+    "id": "behavioral-beginner-2",
+    "category": "behavioral",
+    "difficulty": "beginner",
+    "role": null,
+    "text": "Tell me about a time you made a mistake. What did you learn?",
+    "modelAnswer": "I once submitted a report with wrong figures. I told my supervisor straight away, rechecked all the data and created a checklist for future reports. My later work has been reviewed without errors."
+  },
+  {
+    "id": "behavioral-beginner-3",
+    "category": "behavioral",
+    "difficulty": "beginner",
+    "role": null,
+    "text": "Describe a time you had to learn something new quickly.",
+    "modelAnswer": "When my team adopted a new tool, I spent two evenings on tutorials and built a small sample project. Within a week I was helping colleagues with it."
+  },
+  {
+    "id": "behavioral-beginner-4",
+    "category": "behavioral",
+    "difficulty": "beginner",
+    "role": null,
+    "text": "Give an example of when you helped someone else.",
+    "modelAnswer": "A classmate struggled with a topic. I explained it with a worked example, then checked their understanding with practice questions. Their next test score improved noticeably."
+  },
+  {
+    "id": "behavioral-beginner-5",
+    "category": "behavioral",
+    "difficulty": "beginner",
+    "role": null,
+    "text": "Tell me about a goal you achieved.",
+    "modelAnswer": "I set out to improve my coding by finishing one project a month. I tracked progress weekly and completed six projects in six months, which led to my being asked to lead a small project."
+  },
+  {
+    "id": "behavioral-intermediate-1",
+    "category": "behavioral",
+    "difficulty": "intermediate",
+    "role": null,
+    "text": "Describe a situation where you had conflicting priorities. How did you decide?",
+    "modelAnswer": "Situation: two deadlines fell in the same week. Task: deliver both well. Action: I asked both stakeholders for their real deadlines, ranked the work by impact and agreed a phased plan. Result: both were met on the agreed dates and both stakeholders stayed informed."
+  },
+  {
+    "id": "behavioral-intermediate-2",
+    "category": "behavioral",
+    "difficulty": "intermediate",
+    "role": null,
+    "text": "Tell me about a time you had to persuade others to adopt your idea.",
+    "modelAnswer": "I proposed automating a manual report. I measured the hours it took, built a prototype and presented it with a two-week trial. The team agreed to the pilot, and the process saved about six hours a week."
+  },
+  {
+    "id": "behavioral-intermediate-3",
+    "category": "behavioral",
+    "difficulty": "intermediate",
+    "role": null,
+    "text": "Describe a time you received difficult feedback.",
+    "modelAnswer": "A peer review found that my documentation was unclear. I asked for specific examples, rewrote the documents with a reviewer and adopted a template. The next review raised no documentation comments."
+  },
+  {
+    "id": "behavioral-intermediate-4",
+    "category": "behavioral",
+    "difficulty": "intermediate",
+    "role": null,
+    "text": "Tell me about a time you handled a tight deadline.",
+    "modelAnswer": "A client request arrived two days before a deadline. I split the work into must-have and nice-to-have items, explained the trade-off, and delivered the essentials on time with a plan for the rest."
+  },
+  {
+    "id": "behavioral-intermediate-5",
+    "category": "behavioral",
+    "difficulty": "intermediate",
+    "role": null,
+    "text": "Describe a time you took initiative without being asked.",
+    "modelAnswer": "I noticed our test failures were not being tracked. I set up a simple shared dashboard, presented it at stand-up, and the team used it to halve repeat failures within a month."
+  },
+  {
+    "id": "behavioral-advanced-1",
+    "category": "behavioral",
+    "difficulty": "advanced",
+    "role": null,
+    "text": "Tell me about a time you led a project through a major setback.",
+    "modelAnswer": "When a key vendor withdrew, I re-planned the scope with the team, found an alternative within budget and kept leadership informed each week. We delivered the core features two weeks late, and the client accepted the revised plan."
+  },
+  {
+    "id": "behavioral-advanced-2",
+    "category": "behavioral",
+    "difficulty": "advanced",
+    "role": null,
+    "text": "Describe a conflict between team members that you helped resolve.",
+    "modelAnswer": "Two engineers disagreed about the architecture. I asked each to write down their trade-offs, ran a short review, and we chose an approach against agreed criteria. Both felt heard, and the team accepted the decision."
+  },
+  {
+    "id": "behavioral-advanced-3",
+    "category": "behavioral",
+    "difficulty": "advanced",
+    "role": null,
+    "text": "Tell me about a time you had to decide with incomplete information.",
+    "modelAnswer": "We had to choose a database under time pressure. I listed the key unknowns, ran a small benchmark over two days, chose the option that was cheapest to reverse, and documented when we would revisit it."
+  },
+  {
+    "id": "behavioral-advanced-4",
+    "category": "behavioral",
+    "difficulty": "advanced",
+    "role": null,
+    "text": "Describe how you developed someone on your team.",
+    "modelAnswer": "A junior developer struggled with code reviews. I paired with them weekly, gave specific feedback and gave them ownership of a module. Within three months they were reviewing others' work confidently."
+  },
+  {
+    "id": "behavioral-advanced-5",
+    "category": "behavioral",
+    "difficulty": "advanced",
+    "role": null,
+    "text": "Tell me about a time you had to deliver bad news to stakeholders.",
+    "modelAnswer": "A feature was going to miss the launch date. I told stakeholders early, explained the cause and impact, and presented two options with their trade-offs, recommending one. They valued the early notice and chose my recommendation."
+  },
+  {
+    "id": "general-beginner-1",
+    "category": "general",
+    "difficulty": "beginner",
+    "role": null,
+    "text": "How do you stay organised with your daily work?",
+    "modelAnswer": "I keep a simple to-do list, plan my day each morning and group similar tasks together. A calendar for deadlines helps me avoid surprises."
+  },
+  {
+    "id": "general-beginner-2",
+    "category": "general",
+    "difficulty": "beginner",
+    "role": null,
+    "text": "What do you know about our industry?",
+    "modelAnswer": "I would describe the main trends, competitors and customer needs in the sector and link them to how the company is positioned. I would mention one recent development that I found interesting."
+  },
+  {
+    "id": "general-beginner-3",
+    "category": "general",
+    "difficulty": "beginner",
+    "role": null,
+    "text": "How do you handle a busy schedule?",
+    "modelAnswer": "I prioritise by deadline and importance, break large tasks into steps and protect time for focused work. If I fall behind, I ask for help early."
+  },
+  {
+    "id": "general-beginner-4",
+    "category": "general",
+    "difficulty": "beginner",
+    "role": null,
+    "text": "Why should we consider someone with your background?",
+    "modelAnswer": "My background gives me [specific skill] and a record of [result]. I learn quickly and bring a practical approach that suits this role."
+  },
+  {
+    "id": "general-beginner-5",
+    "category": "general",
+    "difficulty": "beginner",
+    "role": null,
+    "text": "What are your hobbies, and what do they say about you?",
+    "modelAnswer": "I enjoy [hobby], which teaches me patience and persistence. Practising regularly taught me to set goals and track progress, which I bring to my work."
+  },
+  {
+    "id": "general-intermediate-1",
+    "category": "general",
+    "difficulty": "intermediate",
+    "role": null,
+    "text": "How would you explain a complex topic to someone who is not an expert?",
+    "modelAnswer": "I start with the goal, use a familiar analogy, avoid jargon and check understanding with a question. Then I add detail only where it is needed."
+  },
+  {
+    "id": "general-intermediate-2",
+    "category": "general",
+    "difficulty": "intermediate",
+    "role": null,
+    "text": "How do you measure whether your work is successful?",
+    "modelAnswer": "I define success before starting, choose a few measurable outcomes and track them over time. I also gather user feedback to check that the numbers reflect real value."
+  },
+  {
+    "id": "general-intermediate-3",
+    "category": "general",
+    "difficulty": "intermediate",
+    "role": null,
+    "text": "How would you approach a problem you have never seen before?",
+    "modelAnswer": "I restate the problem, break it into smaller questions, look at how similar cases were handled, try a small experiment and adjust based on what I learn."
+  },
+  {
+    "id": "general-intermediate-4",
+    "category": "general",
+    "difficulty": "intermediate",
+    "role": null,
+    "text": "How do you make decisions when information is limited?",
+    "modelAnswer": "I identify the most important unknowns, gather quick evidence where I can, weigh the risk and whether the decision can be reversed, then decide with a plan to review once more information arrives."
+  },
+  {
+    "id": "general-intermediate-5",
+    "category": "general",
+    "difficulty": "intermediate",
+    "role": null,
+    "text": "What would you do if you disagreed with a company policy?",
+    "modelAnswer": "I would try to understand the reasoning behind it, raise my concern through the proper channel with evidence and suggestions, and follow the policy while the issue is considered."
+  },
+  {
+    "id": "general-advanced-1",
+    "category": "general",
+    "difficulty": "advanced",
+    "role": null,
+    "text": "How would you improve a process that is slow and error-prone?",
+    "modelAnswer": "I would map the current process, measure where time and errors occur, talk to the people who do the work, then pilot one targeted change and track results before scaling it up."
+  },
+  {
+    "id": "general-advanced-2",
+    "category": "general",
+    "difficulty": "advanced",
+    "role": null,
+    "text": "How do you build trust quickly with a new team?",
+    "modelAnswer": "I listen first, deliver on small commitments, ask for input before making changes and explain my reasoning openly. Consistency over several weeks builds trust more than any single action."
+  },
+  {
+    "id": "general-advanced-3",
+    "category": "general",
+    "difficulty": "advanced",
+    "role": null,
+    "text": "Which trend do you think will most affect our field, and why?",
+    "modelAnswer": "I expect [trend] to change how work is done because [reason]. It creates opportunities for [benefit] and risks such as [risk], so I would prepare by [action]."
+  },
+  {
+    "id": "general-advanced-4",
+    "category": "general",
+    "difficulty": "advanced",
+    "role": null,
+    "text": "How do you balance short-term goals with long-term strategy?",
+    "modelAnswer": "I deliver near-term commitments while checking each decision against the long-term goals. I reserve time for strategic work and review priorities with stakeholders every quarter."
+  },
+  {
+    "id": "general-advanced-5",
+    "category": "general",
+    "difficulty": "advanced",
+    "role": null,
+    "text": "How would you decide whether a new initiative should continue?",
+    "modelAnswer": "I would define success criteria and a review date, collect data on cost, outcomes and user feedback, and compare the initiative with alternatives. I would continue only if the results justify the cost."
+  },
+  {
+    "id": "python-beginner-1",
+    "category": "technical",
+    "difficulty": "beginner",
+    "role": "python",
+    "text": "What is the difference between a list and a tuple in Python?",
+    "modelAnswer": "A list is mutable, so you can change its items. A tuple is immutable and suits fixed data. Because tuples cannot change, they can be used as dictionary keys, while lists cannot."
+  },
+  {
+    "id": "python-beginner-2",
+    "category": "technical",
+    "difficulty": "beginner",
+    "role": "python",
+    "text": "What does indentation do in Python?",
+    "modelAnswer": "Indentation defines blocks of code, such as the body of a function or loop. Python uses it instead of braces, so incorrect indentation changes the behaviour or causes an error."
+  },
+  {
+    "id": "python-intermediate-1",
+    "category": "technical",
+    "difficulty": "intermediate",
+    "role": "python",
+    "text": "How do decorators work in Python?",
+    "modelAnswer": "A decorator is a function that takes another function and returns a modified version. It is applied with @ above a definition, for example to add logging or timing without changing the function body."
+  },
+  {
+    "id": "python-intermediate-2",
+    "category": "technical",
+    "difficulty": "intermediate",
+    "role": "python",
+    "text": "What is the difference between a shallow copy and a deep copy?",
+    "modelAnswer": "A shallow copy creates a new outer object but shares nested objects with the original. A deep copy copies everything recursively, so changing nested items does not affect the original."
+  },
+  {
+    "id": "python-advanced-1",
+    "category": "technical",
+    "difficulty": "advanced",
+    "role": "python",
+    "text": "How would you profile and speed up a slow Python script?",
+    "modelAnswer": "I would measure first with cProfile or timing code, find the hotspot and optimise it, using a better algorithm, vectorised NumPy operations or caching. Then I would measure again to confirm the gain."
+  },
+  {
+    "id": "python-advanced-2",
+    "category": "technical",
+    "difficulty": "advanced",
+    "role": "python",
+    "text": "How does the Global Interpreter Lock affect multithreaded Python?",
+    "modelAnswer": "The GIL allows only one thread to run Python bytecode at a time, so CPU-bound threads do not run in parallel. I/O-bound work still benefits from threads, and CPU-bound work can use multiprocessing."
+  },
+  {
+    "id": "java-beginner-1",
+    "category": "technical",
+    "difficulty": "beginner",
+    "role": "java",
+    "text": "What is the difference between the JDK and the JRE?",
+    "modelAnswer": "The JRE runs Java programs. The JDK includes the JRE plus development tools such as the compiler, javac."
+  },
+  {
+    "id": "java-beginner-2",
+    "category": "technical",
+    "difficulty": "beginner",
+    "role": "java",
+    "text": "What does it mean that Java is platform independent?",
+    "modelAnswer": "Java compiles to bytecode that runs on any system with a Java Virtual Machine, so the same compiled program runs on Windows, Linux or macOS."
+  },
+  {
+    "id": "java-intermediate-1",
+    "category": "technical",
+    "difficulty": "intermediate",
+    "role": "java",
+    "text": "What is the difference between an interface and an abstract class?",
+    "modelAnswer": "An interface defines a contract of methods that a class must implement, and a class can implement several interfaces. An abstract class can hold shared state and concrete methods, but a class can extend only one."
+  },
+  {
+    "id": "java-intermediate-2",
+    "category": "technical",
+    "difficulty": "intermediate",
+    "role": "java",
+    "text": "How does garbage collection work in Java?",
+    "modelAnswer": "The JVM frees objects that are no longer reachable from any live reference. Developers do not free memory directly, but they still need to avoid holding references they no longer use."
+  },
+  {
+    "id": "java-advanced-1",
+    "category": "technical",
+    "difficulty": "advanced",
+    "role": "java",
+    "text": "How would you design a thread-safe counter in Java?",
+    "modelAnswer": "For a simple increment I would use AtomicInteger. For more complex state I would synchronise access with a lock. Avoiding shared mutable state altogether is the simplest safe option."
+  },
+  {
+    "id": "java-advanced-2",
+    "category": "technical",
+    "difficulty": "advanced",
+    "role": "java",
+    "text": "Explain how HashMap handles collisions.",
+    "modelAnswer": "Entries whose keys land in the same bucket are stored together, first in a linked list. Since Java 8, long chains become balanced trees. Lookups use the hash to find the bucket, then compare keys with equals."
+  },
+  {
+    "id": "frontend-beginner-1",
+    "category": "technical",
+    "difficulty": "beginner",
+    "role": "frontend",
+    "text": "What is the difference between HTML, CSS and JavaScript?",
+    "modelAnswer": "HTML defines structure and content, CSS controls presentation such as layout and colour, and JavaScript adds behaviour and interactivity."
+  },
+  {
+    "id": "frontend-beginner-2",
+    "category": "technical",
+    "difficulty": "beginner",
+    "role": "frontend",
+    "text": "What is the DOM?",
+    "modelAnswer": "The DOM is the browser's tree representation of a page. JavaScript reads and changes it to update content and respond to user actions."
+  },
+  {
+    "id": "frontend-intermediate-1",
+    "category": "technical",
+    "difficulty": "intermediate",
+    "role": "frontend",
+    "text": "What is the difference between state and props in React?",
+    "modelAnswer": "Props are read-only inputs passed from a parent component. State is data owned by a component that can change over time, and updating it triggers a re-render."
+  },
+  {
+    "id": "frontend-intermediate-2",
+    "category": "technical",
+    "difficulty": "intermediate",
+    "role": "frontend",
+    "text": "Why does responsive design matter, and how do you achieve it?",
+    "modelAnswer": "People use sites on many screen sizes. Fluid layouts, flexible units, media queries and mobile-first CSS let the layout adapt to the width of the screen."
+  },
+  {
+    "id": "frontend-advanced-1",
+    "category": "technical",
+    "difficulty": "advanced",
+    "role": "frontend",
+    "text": "How would you optimise a large React application?",
+    "modelAnswer": "I would measure with the profiler, reduce unnecessary re-renders with memoisation where it helps, split code with lazy loading, virtualise long lists and reduce the bundle size."
+  },
+  {
+    "id": "frontend-advanced-2",
+    "category": "technical",
+    "difficulty": "advanced",
+    "role": "frontend",
+    "text": "How do you approach accessibility in a web application?",
+    "modelAnswer": "I use semantic HTML, keyboard navigation, sufficient colour contrast and labelled form controls, and add ARIA only where needed. I test with a screen reader and automated tools."
+  },
+  {
+    "id": "backend-beginner-1",
+    "category": "technical",
+    "difficulty": "beginner",
+    "role": "backend",
+    "text": "What is the difference between GET and POST?",
+    "modelAnswer": "GET retrieves data without changing it. POST sends data to create or process something. GET should be safe to repeat, while POST is used for actions that change state."
+  },
+  {
+    "id": "backend-beginner-2",
+    "category": "technical",
+    "difficulty": "beginner",
+    "role": "backend",
+    "text": "What do the status codes 404 and 500 mean?",
+    "modelAnswer": "404 means the requested resource was not found. 500 means the server hit an internal error, so the fault is on the server side."
+  },
+  {
+    "id": "backend-intermediate-1",
+    "category": "technical",
+    "difficulty": "intermediate",
+    "role": "backend",
+    "text": "What is the difference between REST and GraphQL?",
+    "modelAnswer": "REST exposes resources through fixed endpoints. GraphQL exposes a single endpoint where clients request exactly the fields they need, which can reduce over-fetching and under-fetching."
+  },
+  {
+    "id": "backend-intermediate-2",
+    "category": "technical",
+    "difficulty": "intermediate",
+    "role": "backend",
+    "text": "How would you validate user input on the server?",
+    "modelAnswer": "I would check type, length, format and allowed values on the server, whatever the client checks, reject invalid data with clear errors, and use parameterised queries to prevent injection."
+  },
+  {
+    "id": "backend-advanced-1",
+    "category": "technical",
+    "difficulty": "advanced",
+    "role": "backend",
+    "text": "How would you design a rate limiter for an API?",
+    "modelAnswer": "I would use a token bucket or sliding window per client, stored in a shared store such as Redis so that limits hold across servers. Requests over the limit receive a 429 response with retry information."
+  },
+  {
+    "id": "backend-advanced-2",
+    "category": "technical",
+    "difficulty": "advanced",
+    "role": "backend",
+    "text": "How do you run database migrations safely in production?",
+    "modelAnswer": "I make backward-compatible changes in steps: add new columns, backfill data, switch the code over, then remove the old columns. I test on staging, take a backup first and keep a rollback plan."
+  },
+  {
+    "id": "fullstack-beginner-1",
+    "category": "technical",
+    "difficulty": "beginner",
+    "role": "fullstack",
+    "text": "How does a front end communicate with a back end?",
+    "modelAnswer": "The front end sends HTTP requests, usually JSON over REST or GraphQL, to API endpoints. The back end processes them and returns a response that the front end displays."
+  },
+  {
+    "id": "fullstack-beginner-2",
+    "category": "technical",
+    "difficulty": "beginner",
+    "role": "fullstack",
+    "text": "Why does a web application need a database?",
+    "modelAnswer": "A database stores data persistently, so it survives restarts and can be shared across users and requests."
+  },
+  {
+    "id": "fullstack-intermediate-1",
+    "category": "technical",
+    "difficulty": "intermediate",
+    "role": "fullstack",
+    "text": "How would you handle authentication across a front end and a back end?",
+    "modelAnswer": "The back end checks credentials and issues a token or a secure session cookie. The front end sends it with each request, and the back end checks it on every protected route."
+  },
+  {
+    "id": "fullstack-intermediate-2",
+    "category": "technical",
+    "difficulty": "intermediate",
+    "role": "fullstack",
+    "text": "What is CORS, and why does it matter?",
+    "modelAnswer": "CORS is the browser mechanism that controls which origins may call an API. It protects users' data while still allowing the intended front end to call the API."
+  },
+  {
+    "id": "fullstack-advanced-1",
+    "category": "technical",
+    "difficulty": "advanced",
+    "role": "fullstack",
+    "text": "How would you design a real-time feature such as chat?",
+    "modelAnswer": "I would push messages with WebSockets or server-sent events, store them in a database, handle reconnection and message ordering, and scale across server instances with a pub/sub layer."
+  },
+  {
+    "id": "fullstack-advanced-2",
+    "category": "technical",
+    "difficulty": "advanced",
+    "role": "fullstack",
+    "text": "How do you structure a large full stack codebase?",
+    "modelAnswer": "I organise by feature, separate the UI, business logic and data access, define API contracts shared by front and back end, and enforce consistency with linting, tests and continuous integration."
+  },
+  {
+    "id": "aiml-beginner-1",
+    "category": "technical",
+    "difficulty": "beginner",
+    "role": "aiml",
+    "text": "What is the difference between supervised and unsupervised learning?",
+    "modelAnswer": "Supervised learning trains on labelled examples to predict labels. Unsupervised learning finds structure, such as clusters, in unlabelled data."
+  },
+  {
+    "id": "aiml-beginner-2",
+    "category": "technical",
+    "difficulty": "beginner",
+    "role": "aiml",
+    "text": "What are a training set and a test set?",
+    "modelAnswer": "The training set is used to fit the model. The test set is kept separate and estimates how well the model performs on data it has not seen."
+  },
+  {
+    "id": "aiml-intermediate-1",
+    "category": "technical",
+    "difficulty": "intermediate",
+    "role": "aiml",
+    "text": "What is overfitting, and how can you reduce it?",
+    "modelAnswer": "Overfitting is when a model memorises the training data and performs poorly on new data. Remedies include more data, regularisation, simpler models and early stopping."
+  },
+  {
+    "id": "aiml-intermediate-2",
+    "category": "technical",
+    "difficulty": "intermediate",
+    "role": "aiml",
+    "text": "What is a loss function for?",
+    "modelAnswer": "A loss function measures how wrong the model's predictions are. Training adjusts the model's parameters to reduce this value."
+  },
+  {
+    "id": "aiml-advanced-1",
+    "category": "technical",
+    "difficulty": "advanced",
+    "role": "aiml",
+    "text": "How would you deploy a machine learning model to production?",
+    "modelAnswer": "I would package the model with its preprocessing, expose it through an API, monitor input drift and performance, version both the model and the data, and keep a rollback path."
+  },
+  {
+    "id": "aiml-advanced-2",
+    "category": "technical",
+    "difficulty": "advanced",
+    "role": "aiml",
+    "text": "How do you choose between precision and recall for a classifier?",
+    "modelAnswer": "It depends on the cost of each error. For spam filtering, high precision avoids losing legitimate email. For disease screening, high recall avoids missing cases."
+  },
+  {
+    "id": "data-beginner-1",
+    "category": "technical",
+    "difficulty": "beginner",
+    "role": "data",
+    "text": "What is the difference between the mean and the median?",
+    "modelAnswer": "The mean is the average and is pulled by outliers. The median is the middle value and is more robust when the data is skewed."
+  },
+  {
+    "id": "data-beginner-2",
+    "category": "technical",
+    "difficulty": "beginner",
+    "role": "data",
+    "text": "What is a primary key in a database table?",
+    "modelAnswer": "A primary key uniquely identifies each row in a table. It cannot be null or duplicated."
+  },
+  {
+    "id": "data-intermediate-1",
+    "category": "technical",
+    "difficulty": "intermediate",
+    "role": "data",
+    "text": "How do you handle missing values in a dataset?",
+    "modelAnswer": "First I find out why they are missing. Then I either drop the rows if there are few, impute a suitable value such as the median, or flag them, depending on how the data will be used."
+  },
+  {
+    "id": "data-intermediate-2",
+    "category": "technical",
+    "difficulty": "intermediate",
+    "role": "data",
+    "text": "What is the difference between an inner join and a left join?",
+    "modelAnswer": "An inner join returns only rows that match in both tables. A left join returns every row from the left table and fills unmatched right-hand columns with nulls."
+  },
+  {
+    "id": "data-advanced-1",
+    "category": "technical",
+    "difficulty": "advanced",
+    "role": "data",
+    "text": "How would you design an A/B test?",
+    "modelAnswer": "I would state one primary metric and a hypothesis, calculate the sample size needed, randomise users, run the test for a fixed period, then judge both statistical significance and practical effect before deciding."
+  },
+  {
+    "id": "data-advanced-2",
+    "category": "technical",
+    "difficulty": "advanced",
+    "role": "data",
+    "text": "How would you explain a correlation that might be misleading?",
+    "modelAnswer": "I would explain that correlation does not establish cause. I would check for confounding factors and the order of events, then recommend an experiment or further analysis before acting on it."
+  }
+]

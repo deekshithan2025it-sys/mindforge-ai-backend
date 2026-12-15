@@ -129,3 +129,32 @@ class Interview(Base):
     evaluator: Mapped[str] = mapped_column(String(10), default="mock")
 
     owner: Mapped[User] = relationship(back_populates="interviews")
+
+
+class ContentItem(Base):
+    """Course content: AI course steps, topic outlines, diagrams, practice problems and text templates.
+
+    kind  -- which collection the row belongs to (ai_step, outline, generic_outline, diagram, py_problem, template)
+    key   -- unique within its kind
+    body  -- the content itself, as JSON
+    """
+
+    __tablename__ = "content_items"
+
+    kind: Mapped[str] = mapped_column(String(30), primary_key=True)
+    key: Mapped[str] = mapped_column(String(120), primary_key=True)
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    body: Mapped[Any] = mapped_column(JSON)
+
+
+class BankQuestion(Base):
+    """Interview question bank. Rows are managed by migrations and the seed data, not by users."""
+
+    __tablename__ = "question_bank"
+
+    id: Mapped[str] = mapped_column(String(80), primary_key=True)
+    category: Mapped[str] = mapped_column(String(20), index=True)
+    difficulty: Mapped[str] = mapped_column(String(20))
+    role: Mapped[str | None] = mapped_column(String(20), nullable=True, index=True)
+    text: Mapped[str] = mapped_column(Text)
+    model_answer: Mapped[str] = mapped_column(Text)

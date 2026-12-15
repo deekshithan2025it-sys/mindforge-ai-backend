@@ -1,0 +1,20 @@
+{
+  "skills": ["python", "excel", "photoshop", "illustrator", "javascript", "typescript", "react", "sql", "html", "css", "java", "c++", "git", "figma", "powerpoint", "word", "tableau", "power bi"],
+  "objectWords": ["laptop", "computer", "phone", "printer", "car", "bicycle", "camera", "television", "tv", "fridge", "router", "tablet", "mobile", "smartphone"],
+  "subjectTracks": {
+    "artificial intelligence": ["Build a chatbot", "Train an image classifier", "Predict house prices with regression", "Build a recommendation engine", "Sentiment analysis tool for product reviews"],
+    "ai": ["Build a chatbot", "Train an image classifier", "Predict house prices with regression", "Build a recommendation engine", "Sentiment analysis tool for product reviews"],
+    "machine learning": ["Train an image classifier", "Predict house prices with regression", "Customer churn model", "Spam email filter"],
+    "marketing": ["Plan a social media campaign", "Build a landing page funnel", "Run an SEO audit of a website", "Write an email marketing sequence"],
+    "data science": ["Clean and analyse a public dataset", "Build a sales dashboard", "Predict house prices with regression"]
+  },
+  "messages": {
+    "classify.skill.note": "{topic} is a practical skill. You can earn a certificate by showing your work.",
+    "classify.subject.note": "{topic} is a broad field. Choose one practical track to study and certify.",
+    "classify.object.note": "{topic} is a physical object, not a practical skill. You can study it as a knowledge track, which does not give a certificate.",
+    "classify.fallback.note": "{topic} is treated as a broad subject. Choose a practical track to study.",
+    "classify.fallback.angle.1": "Practical project in {topic}",
+    "classify.fallback.angle.2": "Case study in {topic}",
+    "classify.fallback.angle.3": "Hands-on tool exercise in {topic}"
+  }
+}

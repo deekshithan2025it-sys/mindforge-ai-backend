@@ -115,6 +115,28 @@ class AiStatusOut(CamelModel):
     enabled: bool
 
 
+class ContentOut(CamelModel):
+    # Course content grouped for the app. Every field comes from the content_items table.
+    ai_steps: list[dict[str, Any]]
+    outlines: list[dict[str, Any]]
+    generic_outline: list[dict[str, Any]]
+    diagrams: dict[str, dict[str, Any]]
+    py_problems: list[str]
+    templates: dict[str, Any]
+    classifier: dict[str, Any]
+
+
+class QuestionOut(CamelModel):
+    model_config = ConfigDict(from_attributes=True, protected_namespaces=())
+
+    id: str
+    category: str
+    difficulty: str
+    role: str | None
+    text: str
+    model_answer: str
+
+
 # ---- Journeys ----
 
 class McqItem(CamelModel):
