@@ -18,12 +18,12 @@ def test_status_is_off_without_a_key(client, headers, monkeypatch):
     monkeypatch.setattr("app.routers.ai.ai_enabled", lambda: False)
     response = client.get("/api/v1/ai/status", headers=headers)
     assert response.status_code == 200
-    assert response.json() == {"enabled": False}
+    assert response.json() == {"enabled": False, "decisionEnabled": False}
 
 
 def test_status_is_on_with_a_key(client, headers, monkeypatch):
     monkeypatch.setattr("app.routers.ai.ai_enabled", lambda: True)
-    assert client.get("/api/v1/ai/status", headers=headers).json() == {"enabled": True}
+    assert client.get("/api/v1/ai/status", headers=headers).json() == {"enabled": True, "decisionEnabled": False}
 
 
 def test_messages_return_the_model_text(client, headers, monkeypatch):
@@ -251,3 +251,72 @@ def test_interview_submit_falls_back_to_mock_when_the_model_fails(client, header
     body = client.post(f"{url}/submit", headers=headers).json()
     assert body["evaluator"] == "mock"
     assert body["completedAt"]
+
+
+GRADE_PAYLOAD = {
+    "taskTitle": "Write a function that reverses a string.",
+    "criteria": ["The code runs without errors", "It returns the correct result"],
+    "submission": "def reverse_string(s):\n    return s[::-1]",
+    "format": "code",
+    "runOutput": "olleh",
+}
+
+
+def test_grade_needs_sign_in(client):
+    assert client.post("/api/v1/ai/grade", json=GRADE_PAYLOAD).status_code == 401
+
+
+def test_grade_returns_the_marks(client, headers, monkeypatch):
+    monkeypatch.setattr("app.routers.ai.grade_submission", lambda *a: {"score": 8, "criteria": [True, False], "feedback": "1 of 2 criteria met."})
+    response = client.post("/api/v1/ai/grade", json=GRADE_PAYLOAD, headers=headers)
+    assert response.status_code == 200, response.text
+    assert response.json() == {"score": 8, "criteria": [True, False], "feedback": "1 of 2 criteria met."}
+
+
+def test_grade_rejects_screenshots(client, headers):
+    response = client.post("/api/v1/ai/grade", json={**GRADE_PAYLOAD, "format": "screenshot"}, headers=headers)
+    assert response.status_code == 422
+
+
+def test_grade_says_503_when_not_configured(client, headers, monkeypatch):
+    from app.services.ai import AIUnavailable
+
+    def unavailable(*_args):
+        raise AIUnavailable("not configured")
+
+    monkeypatch.setattr("app.routers.ai.grade_submission", unavailable)
+    assert client.post("/api/v1/ai/grade", json=GRADE_PAYLOAD, headers=headers).status_code == 503
+
+
+def test_status_reports_the_decision_model(client, headers, monkeypatch):
+    monkeypatch.setattr("app.routers.ai.decision_enabled", lambda: True)
+    monkeypatch.setattr("app.routers.ai.ai_enabled", lambda: False)
+    assert client.get("/api/v1/ai/status", headers=headers).json() == {"enabled": False, "decisionEnabled": True}
+
+
+def test_grading_maps_model_ratings_to_criteria_and_score(monkeypatch):
+    from app.services import decisions
+
+    monkeypatch.setattr(decisions, "get_settings", lambda: replace(get_settings(), nvidia_api_key="k", nvidia_decision_model="m"))
+    # Rating index 7 maps to rating 8, which meets the pass mark. Index 2 maps to rating 3, which does not.
+    replies = iter([7, 2])
+
+    class Reply:
+        status_code = 200
+
+        def json(self):
+            return {"answers": {name: {"type": "score", "score": next(replies)} for name in ["criterion_1", "criterion_2"]}}
+
+    monkeypatch.setattr(decisions.httpx, "post", lambda *a, **k: Reply())
+    result = decisions.grade_submission("Task", ["c1", "c2"], "answer", "text", None)
+    assert result["criteria"] == [True, False]
+    assert result["score"] == 5  # mean rating (8 + 3) / 2 = 5.5, rounds to 6, minus 1
+    assert result["feedback"] == "1 of 2 criteria met."
+
+
+def test_grading_refuses_screenshots_without_calling_the_model(monkeypatch):
+    from app.services import decisions
+
+    monkeypatch.setattr(decisions.httpx, "post", lambda *a, **k: (_ for _ in ()).throw(AssertionError("should not be called")))
+    with pytest.raises(AIError):
+        decisions.grade_submission("Task", ["c1"], "data:image/png;base64,xx", "screenshot", None)

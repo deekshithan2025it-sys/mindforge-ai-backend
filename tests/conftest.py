@@ -10,6 +10,9 @@ os.environ["DATABASE_URL"] = os.getenv(
 )
 os.environ["JWT_SECRET"] = "test-secret-that-is-long-enough-for-hs256-0123456789"
 os.environ["APP_ENV"] = "test"
+# Tests never call the real AI services, even when backend/.env has keys. Empty values win over the file.
+os.environ["ANTHROPIC_API_KEY"] = ""
+os.environ["NVIDIA_API_KEY"] = ""
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402

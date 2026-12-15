@@ -11,7 +11,7 @@ from .ai import AIError, AIUnavailable
 # /v1/systemone takes {state, questions: {name: {...}}}, the body shape used below.
 DECISIONS_URL = "https://integrate.api.nvidia.com/v1/systemone"
 SCORE_LABELS = [str(n) for n in range(1, 11)]  # 1 = very weak, 10 = excellent
-TIMEOUT_SECONDS = 30.0
+TIMEOUT_SECONDS = 120.0  # The hosted model takes about 35 seconds per call.
 
 
 def decision_enabled() -> bool:
@@ -93,3 +93,42 @@ def score_answer(question: dict[str, Any], text: str) -> dict[str, Any] | None:
         "suggestions": [],
         "strongerExample": model_answer,
     }
+
+
+GRADE_PASS_RATING = 6  # A criterion counts as met when the model rates it at least this (1-10).
+
+
+def grade_submission(task_title: str, criteria: list[str], submission: str, fmt: str, run_output: str | None) -> dict[str, Any]:
+    """Marks one text or code submission against its criteria with the decision model.
+
+    Screenshots are not supported here: the decision model takes text only.
+    Raises AIUnavailable when the model is not configured, AIError when the call fails.
+    """
+    if fmt not in ("text", "code"):
+        raise AIError("Only text and code submissions can be marked by the decision model.")
+    if not decision_enabled():
+        raise AIUnavailable("The decision model is not configured on the server.")
+
+    kind = "The learner's code" if fmt == "code" else "The learner's written steps"
+    output = f"\n\nOutput when the code was run:\n{run_output or '(no output)'}" if run_output is not None else ""
+    state = f"Task: {task_title}\n{kind}:\n{submission}{output}"
+    questions: dict[str, Any] = {
+        f"criterion_{i + 1}": {
+            "type": "score",
+            "instructions": f"Does the submission meet this passing criterion? {criterion}",
+            "criteria": SCORE_LABELS,
+        }
+        for i, criterion in enumerate(criteria)
+    }
+    data = decide(state, questions)
+    answers = data.get("answers")
+    if not isinstance(answers, dict):
+        raise AIError("The decision service returned an unexpected response.")
+    try:
+        ratings = [_rating(answers[name]) for name in questions]
+    except KeyError as exc:
+        raise AIError("The decision service did not answer every criterion.") from exc
+
+    met = [rating >= GRADE_PASS_RATING for rating in ratings]
+    score = max(0, min(10, round(sum(ratings) / len(ratings)) - 1))
+    return {"score": score, "criteria": met, "feedback": f"{sum(met)} of {len(met)} criteria met."}

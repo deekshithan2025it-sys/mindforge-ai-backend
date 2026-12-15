@@ -120,6 +120,22 @@ class DecisionIn(CamelModel):
 
 class AiStatusOut(CamelModel):
     enabled: bool
+    decision_enabled: bool = False
+
+
+class GradeIn(CamelModel):
+    task_title: str = Field(min_length=1, max_length=1000)
+    criteria: list[str] = Field(min_length=1, max_length=8)
+    submission: str = Field(max_length=20000)
+    format: Literal["text", "code"]
+    # Output of the code when it was run. None means the code was not run.
+    run_output: str | None = Field(default=None, max_length=5000)
+
+
+class GradeOut(CamelModel):
+    score: int
+    criteria: list[bool]
+    feedback: str
 
 
 class ContentOut(CamelModel):

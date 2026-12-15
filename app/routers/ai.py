@@ -6,16 +6,16 @@ from fastapi import APIRouter, HTTPException, status
 from ..deps import CurrentUser
 from typing import Any
 
-from ..schemas import AiMessagesIn, AiMessagesOut, AiStatusOut, DecisionIn
+from ..schemas import AiMessagesIn, AiMessagesOut, AiStatusOut, DecisionIn, GradeIn, GradeOut
 from ..services.ai import AIError, AIUnavailable, ai_enabled, complete
-from ..services.decisions import decide
+from ..services.decisions import decide, decision_enabled, grade_submission
 
 router = APIRouter(prefix="/ai", tags=["ai"])
 
 
 @router.get("/status", response_model=AiStatusOut)
 def ai_status(_: CurrentUser) -> AiStatusOut:
-    return AiStatusOut(enabled=ai_enabled())
+    return AiStatusOut(enabled=ai_enabled(), decision_enabled=decision_enabled())
 
 
 @router.post("/messages", response_model=AiMessagesOut)
@@ -39,3 +39,14 @@ def ai_decision(payload: DecisionIn, _: CurrentUser) -> dict[str, Any]:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="The decision model is not set up on the server yet.")
     except AIError as exc:
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc))
+
+
+@router.post("/grade", response_model=GradeOut)
+def ai_grade(payload: GradeIn, _: CurrentUser) -> GradeOut:
+    try:
+        result = grade_submission(payload.task_title, payload.criteria, payload.submission, payload.format, payload.run_output)
+    except AIUnavailable:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="The decision model is not set up on the server yet.")
+    except AIError as exc:
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc))
+    return GradeOut(**result)
