@@ -150,7 +150,7 @@ def test_decision_service_sends_the_request_with_the_key(monkeypatch):
 
     result = decisions.decide(DECISION_PAYLOAD["state"], DECISION_PAYLOAD["questions"])
     assert result == {"safe_to_run": False}
-    assert sent["url"] == "https://integrate.api.nvidia.com/v1/decisions"
+    assert sent["url"] == "https://integrate.api.nvidia.com/v1/systemone"
     assert sent["headers"]["Authorization"] == "Bearer test-nvidia-key"
     assert sent["body"] == {"model": "test-model", "state": DECISION_PAYLOAD["state"], "questions": DECISION_PAYLOAD["questions"]}
 
@@ -165,3 +165,89 @@ def test_decision_service_refuses_without_a_key(monkeypatch):
     except AIUnavailable:
         return
     raise AssertionError("expected AIUnavailable")
+
+
+def _fake_systemone_reply(score_index):
+    def reply(url, headers, json, timeout):
+        class Reply:
+            status_code = 200
+
+            def json(self):
+                answers = {name: {"type": "score", "score": score_index} for name in json["questions"]}
+                return {"model": json["model"], "answers": answers}
+
+        return Reply()
+
+    return reply
+
+
+def test_score_answer_maps_the_model_reply_to_ratings(monkeypatch):
+    from app.services import decisions
+
+    monkeypatch.setattr(decisions, "get_settings", lambda: replace(get_settings(), nvidia_api_key="k", nvidia_decision_model="m"))
+    monkeypatch.setattr(decisions.httpx, "post", _fake_systemone_reply(6.4))
+    question = {"id": "q1", "text": "What is a list?", "category": "technical", "modelAnswer": "An ordered mutable sequence."}
+
+    result = decisions.score_answer(question, "An ordered, mutable collection.")
+    assert decisions.DECISIONS_URL.endswith("/v1/systemone")
+    assert result["relevance"] == 7 and result["accuracy"] == 7 and result["completeness"] == 7 and result["clarity"] == 7
+    assert result["overall"] == 7
+    assert result["strongerExample"] == "An ordered mutable sequence."
+
+
+def test_score_answer_skips_accuracy_for_non_technical(monkeypatch):
+    from app.services import decisions
+
+    monkeypatch.setattr(decisions, "get_settings", lambda: replace(get_settings(), nvidia_api_key="k", nvidia_decision_model="m"))
+    monkeypatch.setattr(decisions.httpx, "post", _fake_systemone_reply(2))
+    question = {"id": "q1", "text": "Tell me about you.", "category": "behavioural", "modelAnswer": ""}
+    assert decisions.score_answer(question, "I work hard.")["accuracy"] is None
+
+
+def test_score_answer_rejects_a_bad_reply(monkeypatch):
+    from app.services import decisions
+
+    class Reply:
+        status_code = 200
+
+        def json(self):
+            return {"answers": {}}
+
+    monkeypatch.setattr(decisions, "get_settings", lambda: replace(get_settings(), nvidia_api_key="k"))
+    monkeypatch.setattr(decisions.httpx, "post", lambda *a, **k: Reply())
+    with pytest.raises(AIError):
+        decisions.score_answer({"id": "q1", "text": "x", "category": "technical"}, "answer")
+
+
+def test_interview_submit_uses_the_ai_scores(client, headers, monkeypatch):
+    from app.routers import interviews
+    from tests.conftest import interview_payload
+
+    monkeypatch.setattr(interviews, "decision_enabled", lambda: True)
+    monkeypatch.setattr(interviews, "score_answer", lambda q, text: {
+        "relevance": 8, "accuracy": 8, "completeness": 8, "clarity": 8, "overall": 8,
+        "strengths": [], "missingConcepts": [], "suggestions": [], "strongerExample": "x",
+    })
+    interview_id = client.post("/api/v1/interviews", headers=headers, json=interview_payload(1)).json()["id"]
+    url = f"/api/v1/interviews/{interview_id}"
+    client.patch(url, headers=headers, json={"answers": [{"questionId": "q1", "text": "A real answer.", "timedOut": False}]})
+    body = client.post(f"{url}/submit", headers=headers).json()
+    assert body["evaluator"] == "ai"
+    assert body["answers"][0]["evaluation"]["overall"] == 8
+
+
+def test_interview_submit_falls_back_to_mock_when_the_model_fails(client, headers, monkeypatch):
+    from app.routers import interviews
+    from tests.conftest import interview_payload
+
+    def broken(q, text):
+        raise AIError("down")
+
+    monkeypatch.setattr(interviews, "decision_enabled", lambda: True)
+    monkeypatch.setattr(interviews, "score_answer", broken)
+    interview_id = client.post("/api/v1/interviews", headers=headers, json=interview_payload(1)).json()["id"]
+    url = f"/api/v1/interviews/{interview_id}"
+    client.patch(url, headers=headers, json={"answers": [{"questionId": "q1", "text": "A real answer.", "timedOut": False}]})
+    body = client.post(f"{url}/submit", headers=headers).json()
+    assert body["evaluator"] == "mock"
+    assert body["completedAt"]

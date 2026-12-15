@@ -9,6 +9,8 @@ from sqlalchemy import select
 from ..deps import CurrentUser, DbSession
 from ..models import Interview, utcnow
 from ..schemas import AnswerOut, InterviewCreate, InterviewOut, InterviewPatch
+from ..services.ai import AIError, AIUnavailable
+from ..services.decisions import decision_enabled, score_answer
 from ..services.evaluation import evaluate_answer
 
 router = APIRouter(prefix="/interviews", tags=["interviews"])
@@ -120,17 +122,30 @@ def submit_interview(interview_id: str, user: CurrentUser, db: DbSession) -> Int
 
     given = {answer["questionId"]: answer for answer in interview.answers}
     results: list[dict[str, Any]] = []
+    ai_scored = 0
+    ai_failed = False
     for question in interview.questions:
         answer = given.get(question["id"], {"text": "", "timedOut": False})
         text = str(answer.get("text", ""))
         timed_out = bool(answer.get("timedOut", False))
+        evaluation = None
+        # Only answers with text go to the AI model. Empty answers score zero either way.
+        if text.strip() and decision_enabled() and not ai_failed:
+            try:
+                evaluation = score_answer(question, text)
+                ai_scored += 1
+            except (AIError, AIUnavailable):
+                # Fall back to the mock scorer for the rest of this submission.
+                ai_failed = True
+        if evaluation is None:
+            evaluation = evaluate_answer(question, text, timed_out)
         results.append(
             AnswerOut.model_validate(
                 {
                     "questionId": question["id"],
                     "text": text,
                     "timedOut": timed_out,
-                    "evaluation": evaluate_answer(question, text, timed_out),
+                    "evaluation": evaluation,
                 }
             ).model_dump(by_alias=True)
         )
@@ -139,7 +154,8 @@ def submit_interview(interview_id: str, user: CurrentUser, db: DbSession) -> Int
     interview.answers = results
     interview.overall = round(sum(scores) / len(scores), 1) if scores else 0.0
     interview.completed_at = utcnow()
-    interview.evaluator = "mock"
+    # "ai" only when every answer that had text was scored by the model.
+    interview.evaluator = "ai" if ai_scored and not ai_failed else "mock"
     db.commit()
     db.refresh(interview)
     return _out(interview)
