@@ -101,3 +101,67 @@ def test_service_sends_the_key_to_anthropic_only_on_the_server(monkeypatch):
     assert sent["headers"]["x-api-key"] == "test-key"
     assert sent["body"]["model"] == "test-model"
     assert sent["body"]["max_tokens"] == 100
+
+
+DECISION_PAYLOAD = {
+    "state": "Task: clean up inactive accounts before the quarterly report.",
+    "questions": {"safe_to_run": {"type": "bool", "instructions": "Is this safe to run?", "criteria": {"true": "Reversible", "false": "Destructive"}}},
+}
+
+
+def test_decision_needs_sign_in(client):
+    assert client.post("/api/v1/ai/decisions", json=DECISION_PAYLOAD).status_code == 401
+
+
+def test_decision_returns_the_service_answer(client, headers, monkeypatch):
+    monkeypatch.setattr("app.routers.ai.decide", lambda state, questions: {"safe_to_run": False})
+    response = client.post("/api/v1/ai/decisions", json=DECISION_PAYLOAD, headers=headers)
+    assert response.status_code == 200, response.text
+    assert response.json() == {"safe_to_run": False}
+
+
+def test_decision_says_503_when_not_configured(client, headers, monkeypatch):
+    from app.services.ai import AIUnavailable
+
+    def unavailable(*_args):
+        raise AIUnavailable("not configured")
+
+    monkeypatch.setattr("app.routers.ai.decide", unavailable)
+    assert client.post("/api/v1/ai/decisions", json=DECISION_PAYLOAD, headers=headers).status_code == 503
+
+
+def test_decision_service_sends_the_request_with_the_key(monkeypatch):
+    from app.services import decisions
+
+    sent = {}
+
+    class FakeResponse:
+        status_code = 200
+
+        def json(self):
+            return {"safe_to_run": False}
+
+    def fake_post(url, headers, json, timeout):
+        sent.update(url=url, headers=headers, body=json)
+        return FakeResponse()
+
+    monkeypatch.setattr(decisions, "get_settings", lambda: replace(get_settings(), nvidia_api_key="test-nvidia-key", nvidia_decision_model="test-model"))
+    monkeypatch.setattr(decisions.httpx, "post", fake_post)
+
+    result = decisions.decide(DECISION_PAYLOAD["state"], DECISION_PAYLOAD["questions"])
+    assert result == {"safe_to_run": False}
+    assert sent["url"] == "https://integrate.api.nvidia.com/v1/decisions"
+    assert sent["headers"]["Authorization"] == "Bearer test-nvidia-key"
+    assert sent["body"] == {"model": "test-model", "state": DECISION_PAYLOAD["state"], "questions": DECISION_PAYLOAD["questions"]}
+
+
+def test_decision_service_refuses_without_a_key(monkeypatch):
+    from app.services import decisions
+    from app.services.ai import AIUnavailable
+
+    monkeypatch.setattr(decisions, "get_settings", lambda: replace(get_settings(), nvidia_api_key=""))
+    try:
+        decisions.decide("x", {"q": {}})
+    except AIUnavailable:
+        return
+    raise AssertionError("expected AIUnavailable")

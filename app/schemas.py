@@ -111,6 +111,13 @@ class AiMessagesOut(CamelModel):
     text: str
 
 
+class DecisionIn(CamelModel):
+    # What the task is and what action is proposed, in plain text.
+    state: str = Field(min_length=1, max_length=20000)
+    # The questions the model should answer, with their instructions and criteria.
+    questions: dict[str, Any] = Field(min_length=1)
+
+
 class AiStatusOut(CamelModel):
     enabled: bool
 

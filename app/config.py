@@ -17,6 +17,7 @@ load_dotenv(Path(__file__).resolve().parents[1] / ".env", override=False)
 # Local development database. Create it once; see README.md for the commands.
 DEFAULT_DATABASE_URL = "postgresql+psycopg://mindforge:mindforge@localhost:5432/mindforge"
 DEFAULT_AI_MODEL = "claude-sonnet-5-5"
+DEFAULT_NVIDIA_MODEL = "perplexity-ai/pplx-decider-v1.3"
 
 
 def _split_csv(value: str) -> tuple[str, ...]:
@@ -41,6 +42,9 @@ class Settings:
     # Empty means AI features are off and the app uses its built-in offline behaviour.
     anthropic_api_key: str
     anthropic_model: str
+    # NVIDIA decision model, used to check whether a proposed action is safe. Empty means off.
+    nvidia_api_key: str
+    nvidia_decision_model: str
 
 
 @lru_cache
@@ -61,4 +65,6 @@ def get_settings() -> Settings:
         cors_origins=_split_csv(os.getenv("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173")),
         anthropic_api_key=os.getenv("ANTHROPIC_API_KEY", "").strip(),
         anthropic_model=os.getenv("ANTHROPIC_MODEL", DEFAULT_AI_MODEL).strip() or DEFAULT_AI_MODEL,
+        nvidia_api_key=os.getenv("NVIDIA_API_KEY", "").strip(),
+        nvidia_decision_model=os.getenv("NVIDIA_DECISION_MODEL", DEFAULT_NVIDIA_MODEL).strip() or DEFAULT_NVIDIA_MODEL,
     )

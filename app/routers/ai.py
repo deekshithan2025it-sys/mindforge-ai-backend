@@ -4,8 +4,11 @@ from __future__ import annotations
 from fastapi import APIRouter, HTTPException, status
 
 from ..deps import CurrentUser
-from ..schemas import AiMessagesIn, AiMessagesOut, AiStatusOut
+from typing import Any
+
+from ..schemas import AiMessagesIn, AiMessagesOut, AiStatusOut, DecisionIn
 from ..services.ai import AIError, AIUnavailable, ai_enabled, complete
+from ..services.decisions import decide
 
 router = APIRouter(prefix="/ai", tags=["ai"])
 
@@ -25,3 +28,14 @@ def ai_messages(payload: AiMessagesIn, _: CurrentUser) -> AiMessagesOut:
     except AIError as exc:
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc))
     return AiMessagesOut(text=text)
+
+
+@router.post("/decisions")
+def ai_decision(payload: DecisionIn, _: CurrentUser) -> dict[str, Any]:
+    # Returns the decision service's answer as it was sent.
+    try:
+        return decide(payload.state, payload.questions)
+    except AIUnavailable:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="The decision model is not set up on the server yet.")
+    except AIError as exc:
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc))
