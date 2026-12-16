@@ -74,7 +74,7 @@ class TokenOut(CamelModel):
 
 
 class PreferencesModel(CamelModel):
-    theme: Theme = "dark"
+    theme: Theme = "light"
     read_aloud: bool = True
     voice_search: bool = True
     large_text: bool = False
