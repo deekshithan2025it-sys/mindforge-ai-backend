@@ -18,6 +18,9 @@ load_dotenv(Path(__file__).resolve().parents[1] / ".env", override=False)
 DEFAULT_DATABASE_URL = "postgresql+psycopg://mindforge:mindforge@localhost:5432/mindforge"
 DEFAULT_AI_MODEL = "claude-sonnet-5-5"
 DEFAULT_NVIDIA_MODEL = "perplexity-ai/pplx-decider-v1.3"
+# NVIDIA-hosted chat models, used for the teacher and lessons when there is no Anthropic key.
+# Comma-separated: the first is tried first, the others are backups if it is down.
+DEFAULT_NVIDIA_CHAT_MODEL = "qwen/qwen4-35b-a3b,minimaxai/minimax-m3.1-flash"
 
 
 def _split_csv(value: str) -> tuple[str, ...]:
@@ -45,6 +48,7 @@ class Settings:
     # NVIDIA decision model, used to check whether a proposed action is safe. Empty means off.
     nvidia_api_key: str
     nvidia_decision_model: str
+    nvidia_chat_model: str
 
 
 @lru_cache
@@ -67,4 +71,5 @@ def get_settings() -> Settings:
         anthropic_model=os.getenv("ANTHROPIC_MODEL", DEFAULT_AI_MODEL).strip() or DEFAULT_AI_MODEL,
         nvidia_api_key=os.getenv("NVIDIA_API_KEY", "").strip(),
         nvidia_decision_model=os.getenv("NVIDIA_DECISION_MODEL", DEFAULT_NVIDIA_MODEL).strip() or DEFAULT_NVIDIA_MODEL,
+        nvidia_chat_model=os.getenv("NVIDIA_CHAT_MODEL", DEFAULT_NVIDIA_CHAT_MODEL).strip() or DEFAULT_NVIDIA_CHAT_MODEL,
     )

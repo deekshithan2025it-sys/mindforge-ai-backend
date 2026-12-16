@@ -132,3 +132,41 @@ def grade_submission(task_title: str, criteria: list[str], submission: str, fmt:
     met = [rating >= GRADE_PASS_RATING for rating in ratings]
     score = max(0, min(10, round(sum(ratings) / len(ratings)) - 1))
     return {"score": score, "criteria": met, "feedback": f"{sum(met)} of {len(met)} criteria met."}
+
+
+NO_PASSAGE = "none"
+NO_PASSAGE_TEXT = "None of these passages answers the question; it is about something this lesson does not cover."
+
+
+def pick_passage(question: str, lesson_title: str, passages: dict[str, str]) -> dict[str, Any]:
+    """Asks the decision model which lesson passage best answers a student's question.
+
+    Returns {"choice": passage id or "none", "probability": 0-1}. A "none" option is always offered,
+    because without it the model must pick a passage even for questions the lesson does not cover.
+    The model only chooses; it does not write text.
+    """
+    if NO_PASSAGE in passages:
+        raise ValueError(f'"{NO_PASSAGE}" is reserved and cannot be used as a passage id.')
+    if not decision_enabled():
+        raise AIUnavailable("The decision model is not configured on the server.")
+
+    state = f'A student studying the lesson "{lesson_title}" asked: {question}'
+    questions = {
+        "best_passage": {
+            "type": "choice",
+            "instructions": "Which lesson passage best answers the student's question? Choose none if no passage answers it.",
+            "criteria": {**passages, NO_PASSAGE: NO_PASSAGE_TEXT},
+        }
+    }
+    data = decide(state, questions)
+    answer = (data.get("answers") or {}).get("best_passage")
+    if not isinstance(answer, dict):
+        raise AIError("The decision service returned an unexpected response.")
+    choice = answer.get("choice")
+    if choice not in passages and choice != NO_PASSAGE:
+        raise AIError("The decision service chose a passage that was not offered.")
+    probabilities = answer.get("probabilities") or {}
+    probability = probabilities.get(choice)
+    if not isinstance(probability, (int, float)) or isinstance(probability, bool):
+        raise AIError("The decision service returned a probability that could not be read.")
+    return {"choice": choice, "probability": float(probability)}

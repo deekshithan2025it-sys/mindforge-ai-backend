@@ -101,8 +101,9 @@ class AiMessageIn(CamelModel):
 
 
 class AiMessagesIn(CamelModel):
-    system: str = Field(default="", max_length=20000)
-    messages: list[AiMessageIn] = Field(min_length=1, max_length=40)
+    # Room for the teacher instructions, a full lesson and the notes about the learner.
+    system: str = Field(default="", max_length=60000)
+    messages: list[AiMessageIn] = Field(min_length=1, max_length=80)
     # 4000 covers the longest lesson generation the app asks for.
     max_tokens: int = Field(default=900, ge=1, le=4000)
 
@@ -121,6 +122,8 @@ class DecisionIn(CamelModel):
 class AiStatusOut(CamelModel):
     enabled: bool
     decision_enabled: bool = False
+    # Whether the AI can read screenshots.
+    vision_enabled: bool = False
 
 
 class GradeIn(CamelModel):
@@ -136,6 +139,18 @@ class GradeOut(CamelModel):
     score: int
     criteria: list[bool]
     feedback: str
+
+
+class MentorIn(CamelModel):
+    question: str = Field(min_length=1, max_length=2000)
+    lesson_title: str = Field(default="", max_length=300)
+    # Passage id -> passage text. The model picks the id of the passage that best answers the question.
+    passages: dict[str, Annotated[str, Field(min_length=1, max_length=1500)]] = Field(min_length=1, max_length=30)
+
+
+class MentorOut(CamelModel):
+    choice: str
+    probability: float
 
 
 class ContentOut(CamelModel):
@@ -177,8 +192,11 @@ class McqItem(CamelModel):
 
 class ChatMessage(CamelModel):
     role: Literal["user", "ai"]
-    text: str = Field(max_length=4000)
+    # Room for long answers with code and tables.
+    text: str = Field(max_length=20000)
     diagram: str | None = Field(default=None, max_length=60)
+    # The AI teacher's private notes about the learner, carried into its next answer.
+    memory: str | None = Field(default=None, max_length=1500)
 
 
 class StepIn(CamelModel):
@@ -270,7 +288,7 @@ class StepUpdate(CamelModel):
     bookmarked: bool | None = None
     notes: str | None = Field(default=None, max_length=5000)
     summary: str | None = Field(default=None, max_length=5000)
-    chat: list[ChatMessage] | None = Field(default=None, max_length=200)
+    chat: list[ChatMessage] | None = Field(default=None, max_length=2000)
     mcq_status: AssessStatus | None = None
     mcq_score: int | None = Field(default=None, ge=0, le=5)
     task_notes: list[str] | None = Field(default=None, max_length=50)

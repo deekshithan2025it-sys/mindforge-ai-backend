@@ -36,6 +36,18 @@ def test_step_progress_and_attempts(client, headers):
     assert reopened.json()["completedAt"] is None
 
 
+def test_chat_keeps_the_teacher_notes(client, headers):
+    journey_id = client.post("/api/v1/journeys", headers=headers, json=journey_payload()).json()["id"]
+    url = f"/api/v1/journeys/{journey_id}/steps/1"
+    chat = [
+        {"role": "user", "text": "What is a list?"},
+        {"role": "ai", "text": "A list is an ordered collection.", "memory": "Confused about ordering; liked the shopping-list analogy."},
+    ]
+    assert client.patch(url, headers=headers, json={"chat": chat}).status_code == 200
+    stored = client.get(f"/api/v1/journeys/{journey_id}", headers=headers).json()["steps"][0]["chat"]
+    assert stored == chat
+
+
 def test_score_out_of_range_is_rejected(client, headers):
     journey_id = client.post("/api/v1/journeys", headers=headers, json=journey_payload()).json()["id"]
     response = client.patch(f"/api/v1/journeys/{journey_id}/steps/1", headers=headers, json={"mcqScore": 9})
@@ -67,3 +79,12 @@ def test_delete_journey(client, headers):
     journey_id = client.post("/api/v1/journeys", headers=headers, json=journey_payload()).json()["id"]
     assert client.delete(f"/api/v1/journeys/{journey_id}", headers=headers).status_code == 204
     assert client.get(f"/api/v1/journeys/{journey_id}", headers=headers).status_code == 404
+
+
+def test_a_long_lesson_chat_is_saved(client, headers):
+    journey_id = client.post("/api/v1/journeys", headers=headers, json=journey_payload()).json()["id"]
+    chat = [{"role": "user" if i % 2 == 0 else "ai", "text": f"message {i}"} for i in range(300)]
+    chat[-1]["text"] = "A long answer with code. " * 700  # about 17500 characters
+    response = client.patch(f"/api/v1/journeys/{journey_id}/steps/1", headers=headers, json={"chat": chat})
+    assert response.status_code == 200, response.text
+    assert len(response.json()["chat"]) == 300

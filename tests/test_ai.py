@@ -18,12 +18,12 @@ def test_status_is_off_without_a_key(client, headers, monkeypatch):
     monkeypatch.setattr("app.routers.ai.ai_enabled", lambda: False)
     response = client.get("/api/v1/ai/status", headers=headers)
     assert response.status_code == 200
-    assert response.json() == {"enabled": False, "decisionEnabled": False}
+    assert response.json() == {"enabled": False, "decisionEnabled": False, "visionEnabled": False}
 
 
 def test_status_is_on_with_a_key(client, headers, monkeypatch):
     monkeypatch.setattr("app.routers.ai.ai_enabled", lambda: True)
-    assert client.get("/api/v1/ai/status", headers=headers).json() == {"enabled": True, "decisionEnabled": False}
+    assert client.get("/api/v1/ai/status", headers=headers).json() == {"enabled": True, "decisionEnabled": False, "visionEnabled": False}
 
 
 def test_messages_return_the_model_text(client, headers, monkeypatch):
@@ -101,6 +101,75 @@ def test_service_sends_the_key_to_anthropic_only_on_the_server(monkeypatch):
     assert sent["headers"]["x-api-key"] == "test-key"
     assert sent["body"]["model"] == "test-model"
     assert sent["body"]["max_tokens"] == 100
+
+
+
+def _nvidia_only(monkeypatch, content="Hi! What would you like to learn?"):
+    sent = {}
+
+    class FakeResponse:
+        status_code = 200
+
+        def json(self):
+            return {"choices": [{"message": {"role": "assistant", "content": content}}]}
+
+    def fake_post(url, headers, json, timeout):
+        sent.update(url=url, headers=headers, body=json)
+        return FakeResponse()
+
+    settings = replace(get_settings(), anthropic_api_key="", nvidia_api_key="nv-key", nvidia_chat_model="chat-model")
+    monkeypatch.setattr(ai_service, "get_settings", lambda: settings)
+    monkeypatch.setattr(ai_service.httpx, "post", fake_post)
+    return sent
+
+
+def test_service_uses_the_nvidia_chat_model_without_an_anthropic_key(monkeypatch):
+    sent = _nvidia_only(monkeypatch)
+    messages = [
+        {"role": "user", "content": "hi"},
+        {"role": "assistant", "content": "Hello."},
+        {"role": "user", "content": [{"type": "text", "text": "What is"}, {"type": "text", "text": "a list?"}]},
+    ]
+    assert ai_service.complete("sys", messages, 200) == "Hi! What would you like to learn?"
+    assert sent["url"] == "https://integrate.api.nvidia.com/v1/chat/completions"
+    assert sent["headers"]["Authorization"] == "Bearer nv-key"
+    assert sent["body"]["model"] == "chat-model"
+    assert sent["body"]["max_tokens"] == 200
+    assert sent["body"]["chat_template_kwargs"] == {"enable_thinking": False}
+    assert sent["body"]["messages"] == [
+        {"role": "system", "content": "sys"},
+        {"role": "user", "content": "hi"},
+        {"role": "assistant", "content": "Hello."},
+        {"role": "user", "content": "What is\na list?"},
+    ]
+    assert ai_service.ai_enabled() is True
+    assert ai_service.vision_enabled() is False
+
+
+def test_nvidia_chat_strips_reasoning(monkeypatch):
+    _nvidia_only(monkeypatch, content="<think>The student greets me.</think>\nHello!")
+    assert ai_service.complete("", [{"role": "user", "content": "hi"}], 50) == "Hello!"
+
+
+def test_nvidia_chat_rejects_an_empty_answer(monkeypatch):
+    _nvidia_only(monkeypatch, content="")
+    with pytest.raises(AIError):
+        ai_service.complete("", [{"role": "user", "content": "hi"}], 50)
+
+
+def test_nvidia_chat_cannot_read_images(monkeypatch):
+    sent = _nvidia_only(monkeypatch)
+    image = {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "AAAA"}}
+    with pytest.raises(AIUnavailable):
+        ai_service.complete("", [{"role": "user", "content": [image]}], 50)
+    assert sent == {}
+
+
+def test_complete_is_unavailable_without_any_key(monkeypatch):
+    monkeypatch.setattr(ai_service, "get_settings", lambda: replace(get_settings(), anthropic_api_key="", nvidia_api_key=""))
+    with pytest.raises(AIUnavailable):
+        ai_service.complete("", [{"role": "user", "content": "hi"}], 50)
+    assert ai_service.ai_enabled() is False
 
 
 DECISION_PAYLOAD = {
@@ -291,7 +360,7 @@ def test_grade_says_503_when_not_configured(client, headers, monkeypatch):
 def test_status_reports_the_decision_model(client, headers, monkeypatch):
     monkeypatch.setattr("app.routers.ai.decision_enabled", lambda: True)
     monkeypatch.setattr("app.routers.ai.ai_enabled", lambda: False)
-    assert client.get("/api/v1/ai/status", headers=headers).json() == {"enabled": False, "decisionEnabled": True}
+    assert client.get("/api/v1/ai/status", headers=headers).json() == {"enabled": False, "decisionEnabled": True, "visionEnabled": False}
 
 
 def test_grading_maps_model_ratings_to_criteria_and_score(monkeypatch):
@@ -320,3 +389,186 @@ def test_grading_refuses_screenshots_without_calling_the_model(monkeypatch):
     monkeypatch.setattr(decisions.httpx, "post", lambda *a, **k: (_ for _ in ()).throw(AssertionError("should not be called")))
     with pytest.raises(AIError):
         decisions.grade_submission("Task", ["c1"], "data:image/png;base64,xx", "screenshot", None)
+
+
+MENTOR_PAYLOAD = {
+    "question": "Why do we need loops?",
+    "lessonTitle": "Variables in Python",
+    "passages": {"p1": "What a variable is.", "p2": "Loops repeat a block of code."},
+}
+
+
+def test_mentor_needs_sign_in(client):
+    assert client.post("/api/v1/ai/mentor", json=MENTOR_PAYLOAD).status_code == 401
+
+
+def test_mentor_returns_the_chosen_passage(client, headers, monkeypatch):
+    monkeypatch.setattr("app.routers.ai.pick_passage", lambda q, t, p: {"choice": "p2", "probability": 0.98})
+    response = client.post("/api/v1/ai/mentor", json=MENTOR_PAYLOAD, headers=headers)
+    assert response.status_code == 200, response.text
+    assert response.json() == {"choice": "p2", "probability": 0.98}
+
+
+def test_mentor_says_503_when_not_configured(client, headers):
+    # Test setup blanks NVIDIA_API_KEY, so the real service is never called.
+    assert client.post("/api/v1/ai/mentor", json=MENTOR_PAYLOAD, headers=headers).status_code == 503
+
+
+def test_mentor_rejects_too_many_or_empty_passages(client, headers):
+    many = {f"p{i}": "text" for i in range(31)}
+    assert client.post("/api/v1/ai/mentor", json={**MENTOR_PAYLOAD, "passages": many}, headers=headers).status_code == 422
+    assert client.post("/api/v1/ai/mentor", json={**MENTOR_PAYLOAD, "passages": {}}, headers=headers).status_code == 422
+
+
+def _fake_choice_reply(choice, probabilities):
+    class Reply:
+        status_code = 200
+
+        def json(self):
+            return {"answers": {"best_passage": {"type": "choice", "choice": choice, "confidence": 0.9, "probabilities": probabilities}}}
+
+    return lambda *a, **k: Reply()
+
+
+def test_pick_passage_sends_a_choice_question_and_reads_the_answer(monkeypatch):
+    from app.services import decisions
+
+    sent = {}
+
+    def fake_post(url, headers, json, timeout):
+        sent["body"] = json
+        return _fake_choice_reply("p2", {"p1": 0.1, "p2": 0.9})()
+
+    monkeypatch.setattr(decisions, "get_settings", lambda: replace(get_settings(), nvidia_api_key="k", nvidia_decision_model="m"))
+    monkeypatch.setattr(decisions.httpx, "post", fake_post)
+    result = decisions.pick_passage("Why loops?", "Variables", {"p1": "a", "p2": "b"})
+    assert result == {"choice": "p2", "probability": 0.9}
+    question = sent["body"]["questions"]["best_passage"]
+    assert question["type"] == "choice"
+    assert question["criteria"] == {"p1": "a", "p2": "b", "none": decisions.NO_PASSAGE_TEXT}
+
+
+def test_pick_passage_can_answer_none(monkeypatch):
+    from app.services import decisions
+
+    monkeypatch.setattr(decisions, "get_settings", lambda: replace(get_settings(), nvidia_api_key="k"))
+    monkeypatch.setattr(decisions.httpx, "post", _fake_choice_reply("none", {"p1": 0.02, "none": 0.98}))
+    assert decisions.pick_passage("How do I bake a cake?", "t", {"p1": "a"}) == {"choice": "none", "probability": 0.98}
+
+
+def test_mentor_rejects_the_reserved_none_id(client, headers, monkeypatch):
+    from app.services import decisions
+
+    monkeypatch.setattr(decisions, "decision_enabled", lambda: True)
+    response = client.post("/api/v1/ai/mentor", json={**MENTOR_PAYLOAD, "passages": {"none": "x"}}, headers=headers)
+    assert response.status_code == 422
+
+
+def test_pick_passage_rejects_a_choice_that_was_not_offered(monkeypatch):
+    from app.services import decisions
+
+    monkeypatch.setattr(decisions, "get_settings", lambda: replace(get_settings(), nvidia_api_key="k"))
+    monkeypatch.setattr(decisions.httpx, "post", _fake_choice_reply("p9", {"p9": 1.0}))
+    with pytest.raises(AIError):
+        decisions.pick_passage("q", "t", {"p1": "a"})
+
+
+def test_nvidia_chat_falls_back_to_the_next_model(monkeypatch):
+    tried = []
+
+    class Down:
+        status_code = 400
+
+    class Up:
+        status_code = 200
+
+        def json(self):
+            return {"choices": [{"message": {"content": "Good day."}}]}
+
+    def fake_post(url, headers, json, timeout):
+        tried.append(json["model"])
+        return Down() if json["model"] == "first" else Up()
+
+    settings = replace(get_settings(), anthropic_api_key="", nvidia_api_key="nv-key", nvidia_chat_model="first, second")
+    monkeypatch.setattr(ai_service, "get_settings", lambda: settings)
+    monkeypatch.setattr(ai_service.httpx, "post", fake_post)
+    monkeypatch.setattr(ai_service, "_failed_at", {})
+
+    assert ai_service.complete("", [{"role": "user", "content": "hi"}], 50) == "Good day."
+    assert tried == ["first", "second"]
+    # The model that just failed is tried last on the next call.
+    tried.clear()
+    assert ai_service.complete("", [{"role": "user", "content": "hi"}], 50) == "Good day."
+    assert tried == ["second"]
+
+
+def test_stream_sends_the_answer_in_pieces(client, headers, monkeypatch):
+    seen = {}
+
+    def fake_stream(system, messages, max_tokens):
+        seen.update(system=system, messages=messages, max_tokens=max_tokens)
+        return iter(["Over", "fitting ", "is ..."])
+
+    monkeypatch.setattr("app.routers.ai.stream", fake_stream)
+    response = client.post("/api/v1/ai/messages/stream", json=PAYLOAD, headers=headers)
+    assert response.status_code == 200
+    assert response.text == "Overfitting is ..."
+    assert response.headers["content-type"].startswith("text/plain")
+    assert seen["messages"] == [{"role": "user", "content": "What is a list?"}]
+
+
+def test_stream_says_502_before_starting_when_the_model_is_down(client, headers, monkeypatch):
+    def down(*_args):
+        raise AIError("status 400")
+
+    monkeypatch.setattr("app.routers.ai.stream", down)
+    assert client.post("/api/v1/ai/messages/stream", json=PAYLOAD, headers=headers).status_code == 502
+    assert client.post("/api/v1/ai/messages/stream", json=PAYLOAD).status_code == 401
+
+
+def test_nvidia_stream_reads_the_pieces_and_skips_a_failed_model(monkeypatch):
+    tried = []
+
+    class FakeResponse:
+        def __init__(self, status_code):
+            self.status_code = status_code
+
+        def iter_lines(self):
+            yield 'data: {"choices":[{"delta":{"role":"assistant"}}]}'
+            yield ""
+            yield 'data: {"choices":[{"delta":{"content":"Hel"}}]}'
+            yield 'data: {"choices":[{"delta":{"content":"lo"}}]}'
+            yield "data: [DONE]"
+
+        def close(self):
+            pass
+
+    class FakeClient:
+        def __init__(self, timeout):
+            pass
+
+        def build_request(self, method, url, headers, json):
+            return json
+
+        def send(self, body, stream):
+            tried.append(body["model"])
+            assert body["stream"] is True
+            return FakeResponse(400 if body["model"] == "first" else 200)
+
+        def close(self):
+            pass
+
+    settings = replace(get_settings(), anthropic_api_key="", nvidia_api_key="nv-key", nvidia_chat_model="first,second")
+    monkeypatch.setattr(ai_service, "get_settings", lambda: settings)
+    monkeypatch.setattr(ai_service.httpx, "Client", FakeClient)
+    monkeypatch.setattr(ai_service, "_failed_at", {})
+    assert "".join(ai_service.stream("sys", [{"role": "user", "content": "hi"}], 100)) == "Hello"
+    assert tried == ["first", "second"]
+
+
+def test_messages_accept_a_long_conversation_and_long_instructions(client, headers, monkeypatch):
+    # Nova sends up to 40 earlier messages plus the new question, with the whole lesson in its instructions.
+    monkeypatch.setattr("app.routers.ai.stream", lambda *_: iter(["ok"]))
+    conversation = [{"role": "user" if i % 2 == 0 else "assistant", "content": f"message {i}"} for i in range(41)]
+    body = {"system": "x" * 50000, "messages": conversation, "maxTokens": 3000}
+    assert client.post("/api/v1/ai/messages/stream", json=body, headers=headers).status_code == 200
