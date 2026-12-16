@@ -158,3 +158,18 @@ class BankQuestion(Base):
     role: Mapped[str | None] = mapped_column(String(20), nullable=True, index=True)
     text: Mapped[str] = mapped_column(Text)
     model_answer: Mapped[str] = mapped_column(Text)
+
+
+class Translation(Base):
+    """AI translations of interface and lesson text, shared by all users so each text is translated once.
+
+    source_hash -- SHA-256 of the English text, so long texts can be looked up by a short key
+    """
+
+    __tablename__ = "translations"
+
+    language: Mapped[str] = mapped_column(String(40), primary_key=True)
+    source_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    source: Mapped[str] = mapped_column(Text)
+    translated: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

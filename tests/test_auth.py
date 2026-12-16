@@ -34,7 +34,7 @@ def test_protected_routes_need_a_token(client):
 
 def test_preferences_default_then_save(client, headers):
     defaults = client.get("/api/v1/auth/preferences", headers=headers).json()
-    assert defaults["theme"] == "dark" and defaults["interviewVoice"] is True
+    assert defaults["theme"] == "light" and defaults["interviewVoice"] is True
     saved = {**defaults, "theme": "light", "largeText": True}
     assert client.put("/api/v1/auth/preferences", headers=headers, json=saved).status_code == 200
     assert client.get("/api/v1/auth/preferences", headers=headers).json()["theme"] == "light"

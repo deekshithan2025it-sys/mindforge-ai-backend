@@ -119,6 +119,15 @@ class DecisionIn(CamelModel):
     questions: dict[str, Any] = Field(min_length=1)
 
 
+class TranslateIn(CamelModel):
+    language: str = Field(min_length=1, max_length=40)
+    texts: list[Annotated[str, Field(max_length=5000)]] = Field(min_length=1, max_length=200)
+
+
+class TranslateOut(CamelModel):
+    translations: list[str]
+
+
 class AiStatusOut(CamelModel):
     enabled: bool
     decision_enabled: bool = False
