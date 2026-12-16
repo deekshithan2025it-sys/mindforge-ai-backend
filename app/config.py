@@ -20,9 +20,13 @@ DEFAULT_AI_MODEL = "claude-sonnet-5-5"
 DEFAULT_NVIDIA_MODEL = "perplexity-ai/pplx-decider-v1.3"
 # NVIDIA-hosted chat models, used for the teacher and lessons when there is no Anthropic key.
 # Comma-separated: the first is tried first, the others are backups if it is down.
-DEFAULT_NVIDIA_CHAT_MODEL = "qwen/qwen4-35b-a3b,minimaxai/minimax-m3.1-flash"
+# Nemotron Ultra is the largest and slowest, so it is the last backup.
+DEFAULT_NVIDIA_CHAT_MODEL = "qwen/qwen4-35b-a3b,minimaxai/minimax-m3.1-flash,nvidia/nemotron-3-ultra-550b-a55b"
 # NVIDIA-hosted models that can read images (screenshots, scanned pages), tried in order.
 DEFAULT_NVIDIA_VISION_MODEL = "qwen/qwen4-35b-a3b,nvidia/nemotron-3.5-super-vl-120b-a12b"
+# NVIDIA embedding model for retrieval (RAG). It is multilingual, so a question in Tamil finds English lessons.
+DEFAULT_NVIDIA_EMBED_MODEL = "nvidia/nemotron-3.5-embed-8b"
+DEFAULT_EMBED_DIMENSIONS = 1024
 
 
 def _split_csv(value: str) -> tuple[str, ...]:
@@ -52,6 +56,8 @@ class Settings:
     nvidia_decision_model: str
     nvidia_chat_model: str
     nvidia_vision_model: str
+    nvidia_embed_model: str = DEFAULT_NVIDIA_EMBED_MODEL
+    embed_dimensions: int = DEFAULT_EMBED_DIMENSIONS
 
 
 @lru_cache
@@ -76,4 +82,6 @@ def get_settings() -> Settings:
         nvidia_decision_model=os.getenv("NVIDIA_DECISION_MODEL", DEFAULT_NVIDIA_MODEL).strip() or DEFAULT_NVIDIA_MODEL,
         nvidia_chat_model=os.getenv("NVIDIA_CHAT_MODEL", DEFAULT_NVIDIA_CHAT_MODEL).strip() or DEFAULT_NVIDIA_CHAT_MODEL,
         nvidia_vision_model=os.getenv("NVIDIA_VISION_MODEL", DEFAULT_NVIDIA_VISION_MODEL).strip() or DEFAULT_NVIDIA_VISION_MODEL,
+        nvidia_embed_model=os.getenv("NVIDIA_EMBED_MODEL", DEFAULT_NVIDIA_EMBED_MODEL).strip() or DEFAULT_NVIDIA_EMBED_MODEL,
+        embed_dimensions=int(os.getenv("EMBED_DIMENSIONS", str(DEFAULT_EMBED_DIMENSIONS))),
     )

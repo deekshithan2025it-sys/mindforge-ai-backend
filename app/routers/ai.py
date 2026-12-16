@@ -7,10 +7,11 @@ from fastapi.responses import StreamingResponse
 from ..deps import CurrentUser, DbSession
 from typing import Any
 
-from ..schemas import AiMessagesIn, AiMessagesOut, AiStatusOut, DecisionIn, GradeIn, GradeOut, MentorIn, MentorOut, TranslateIn, TranslateOut
+from ..schemas import AiMessagesIn, AiMessagesOut, AiStatusOut, DecisionIn, GradeIn, GradeOut, MentorIn, MentorOut, RetrieveIn, RetrieveOut, SourceOut, TranslateIn, TranslateOut
 from ..services.ai import AIError, AIUnavailable, ai_enabled, complete, stream, vision_enabled
 from ..services.decisions import decide, decision_enabled, grade_submission, pick_passage
-from ..services.translation import LANGUAGES, translate
+from ..services.knowledge import retrieve
+from ..services.translation import LANGUAGES, translate_reporting
 
 router = APIRouter(prefix="/ai", tags=["ai"])
 
@@ -89,6 +90,18 @@ def ai_translate(payload: TranslateIn, _: CurrentUser, db: DbSession) -> Transla
     if payload.language not in LANGUAGES:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=f"Translation into {payload.language} is not offered.")
     try:
-        return TranslateOut(translations=translate(db, payload.language, payload.texts))
+        translations, missing = translate_reporting(db, payload.language, payload.texts)
+        return TranslateOut(translations=translations, missing=missing)
     except AIUnavailable as exc:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc))
+
+
+@router.post("/retrieve", response_model=RetrieveOut)
+def ai_retrieve(payload: RetrieveIn, user: CurrentUser, db: DbSession) -> RetrieveOut:
+    """Finds the passages that best answer a question (the retrieval step of RAG).
+
+    Searches the learner's own journeys, the course library, the interview question bank and the
+    MindForge AI guide, as asked. The caller passes the passages to the chat model with the question.
+    """
+    passages, method = retrieve(db, user.id, payload.query, payload.scopes, payload.journey_id, payload.step, payload.limit)
+    return RetrieveOut(sources=[SourceOut.model_validate(p.out()) for p in passages], method=method)

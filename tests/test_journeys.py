@@ -88,3 +88,13 @@ def test_a_long_lesson_chat_is_saved(client, headers):
     response = client.patch(f"/api/v1/journeys/{journey_id}/steps/1", headers=headers, json={"chat": chat})
     assert response.status_code == 200, response.text
     assert len(response.json()["chat"]) == 300
+
+
+def test_answers_in_another_script_are_never_judged_irrelevant_by_the_mock_scorer():
+    from app.services.evaluation import looks_irrelevant
+
+    question = {"category": "technical", "text": "What is version control?", "modelAnswer": "It records changes to files."}
+    tamil = "பதிப்பு கட்டுப்பாடு என்பது கோப்புகளில் செய்யப்படும் ஒவ்வொரு மாற்றத்தையும் பதிவு செய்து குழுக்கள் இணைந்து வேலை செய்ய உதவுகிறது"
+    assert looks_irrelevant(question, tamil) is False
+    english_off_topic = "Bananas grow in warm tropical climates and ripen quickly after harvesting during summer months"
+    assert looks_irrelevant(question, english_off_topic) is True

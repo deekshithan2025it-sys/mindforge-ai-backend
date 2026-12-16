@@ -155,3 +155,30 @@ def test_mock_scorer_never_flags_a_personal_story():
 
     story = evaluate_answer({**QUESTION, "category": "behavioral"}, "When our supplier withdrew suddenly, I reorganised everyone, negotiated alternatives and delivered anyway.", False)
     assert story["irrelevant"] is False
+
+
+def test_feedback_is_written_in_the_learners_language():
+    from app.services.interview_ai import _prompt
+
+    question = {"text": "What is Git?", "category": "technical", "modelAnswer": "Version control.", "language": "Tamil"}
+    prompt = _prompt(question, "Git tracks changes.", False)
+    assert "in Tamil" in prompt and "any language" in prompt
+    english = _prompt({**question, "language": "English"}, "Git tracks changes.", False)
+    assert "Write every text value" not in english
+
+
+def test_interview_marking_uses_the_language_from_settings(client, headers, monkeypatch):
+    from .conftest import interview_payload
+
+    seen = []
+
+    def scorer(question, text, timed_out):
+        seen.append(question.get("language"))
+        return {"relevance": 8, "accuracy": 8, "completeness": 8, "clarity": 8, "overall": 8, "strengths": [], "missingConcepts": [], "suggestions": [], "strongerExample": "x", "irrelevant": False}
+
+    monkeypatch.setattr("app.routers.interviews._scorer", lambda: scorer)
+    assert client.put("/api/v1/auth/preferences", json={"language": "Hindi"}, headers=headers).status_code == 200
+    interview_id = client.post("/api/v1/interviews", json=interview_payload(1), headers=headers).json()["id"]
+    client.patch(f"/api/v1/interviews/{interview_id}", json={"answers": [{"questionId": "q1", "text": "An answer", "timedOut": False}]}, headers=headers)
+    assert client.post(f"/api/v1/interviews/{interview_id}/submit", headers=headers).status_code == 200
+    assert seen == ["Hindi"]

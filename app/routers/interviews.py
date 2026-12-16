@@ -131,7 +131,9 @@ def submit_interview(interview_id: str, user: CurrentUser, db: DbSession) -> Int
         answer = given.get(question["id"], {"text": "", "timedOut": False})
         entries.append((question, str(answer.get("text", "")), bool(answer.get("timedOut", False))))
 
-    ai_results = _ai_evaluations(entries)
+    # The AI writes its feedback in the language the learner chose in Settings.
+    language = str((user.preferences or {}).get("language") or "English")
+    ai_results = _ai_evaluations([({**question, "language": language}, text, timed_out) for question, text, timed_out in entries])
     results: list[dict[str, Any]] = []
     for index, (question, text, timed_out) in enumerate(entries):
         evaluation = ai_results.get(index) if ai_results is not None else None

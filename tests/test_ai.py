@@ -68,7 +68,7 @@ def test_messages_need_sign_in(client):
 @pytest.mark.parametrize(
     "change",
     [
-        {"maxTokens": 5000},
+        {"maxTokens": 9000},
         {"messages": []},
         {"messages": [{"role": "system", "content": "x"}]},
     ],
@@ -570,6 +570,79 @@ def test_nvidia_stream_reads_the_pieces_and_skips_a_failed_model(monkeypatch):
     monkeypatch.setattr(ai_service, "_failed_at", {})
     assert "".join(ai_service.stream("sys", [{"role": "user", "content": "hi"}], 100)) == "Hello"
     assert tried == ["first", "second"]
+
+
+def test_nvidia_stream_skips_a_model_that_sends_nothing(monkeypatch):
+    tried = []
+
+    class FakeResponse:
+        status_code = 200
+
+        def __init__(self, model):
+            self.model = model
+
+        def iter_lines(self):
+            if self.model == "silent":
+                yield 'data: {"choices":[{"delta":{"role":"assistant"}}]}'
+            else:
+                yield 'data: {"choices":[{"delta":{"content":"Vanakam!"}}]}'
+            yield "data: [DONE]"
+
+        def close(self):
+            pass
+
+    class FakeClient:
+        def __init__(self, timeout):
+            pass
+
+        def build_request(self, method, url, headers, json):
+            return json
+
+        def send(self, body, stream):
+            tried.append(body["model"])
+            return FakeResponse(body["model"])
+
+        def close(self):
+            pass
+
+    failed = {}
+    settings = replace(get_settings(), anthropic_api_key="", nvidia_api_key="nv-key", nvidia_chat_model="silent,backup")
+    monkeypatch.setattr(ai_service, "get_settings", lambda: settings)
+    monkeypatch.setattr(ai_service.httpx, "Client", FakeClient)
+    monkeypatch.setattr(ai_service, "_failed_at", failed)
+    assert "".join(ai_service.stream("sys", [{"role": "user", "content": "vanakam"}], 100)) == "Vanakam!"
+    assert tried == ["silent", "backup"] and "silent" in failed
+
+
+def test_nvidia_stream_says_so_when_every_model_sends_nothing(monkeypatch):
+    class FakeResponse:
+        status_code = 200
+
+        def iter_lines(self):
+            yield "data: [DONE]"
+
+        def close(self):
+            pass
+
+    class FakeClient:
+        def __init__(self, timeout):
+            pass
+
+        def build_request(self, method, url, headers, json):
+            return json
+
+        def send(self, body, stream):
+            return FakeResponse()
+
+        def close(self):
+            pass
+
+    settings = replace(get_settings(), anthropic_api_key="", nvidia_api_key="nv-key", nvidia_chat_model="a,b")
+    monkeypatch.setattr(ai_service, "get_settings", lambda: settings)
+    monkeypatch.setattr(ai_service.httpx, "Client", FakeClient)
+    monkeypatch.setattr(ai_service, "_failed_at", {})
+    with pytest.raises(AIError):
+        ai_service.stream("sys", [{"role": "user", "content": "hi"}], 100)
 
 
 def test_messages_accept_a_long_conversation_and_long_instructions(client, headers, monkeypatch):

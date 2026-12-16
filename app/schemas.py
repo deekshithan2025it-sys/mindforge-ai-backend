@@ -105,7 +105,7 @@ class AiMessagesIn(CamelModel):
     system: str = Field(default="", max_length=60000)
     messages: list[AiMessageIn] = Field(min_length=1, max_length=80)
     # 4000 covers the longest lesson generation the app asks for.
-    max_tokens: int = Field(default=900, ge=1, le=4000)
+    max_tokens: int = Field(default=900, ge=1, le=8000)
 
 
 class AiMessagesOut(CamelModel):
@@ -126,6 +126,35 @@ class TranslateIn(CamelModel):
 
 class TranslateOut(CamelModel):
     translations: list[str]
+    # Positions of texts that could not be translated this time (returned unchanged; ask again later).
+    missing: list[int] = Field(default_factory=list)
+
+
+RetrieveScope = Literal["journey", "course", "interview", "help"]
+
+
+class RetrieveIn(CamelModel):
+    query: str = Field(min_length=1, max_length=4000)
+    scopes: list[RetrieveScope] = Field(min_length=1, max_length=4)
+    # Limits "journey" to one of the learner's journeys, and ranks that lesson's passages a little higher.
+    journey_id: str | None = Field(default=None, max_length=36)
+    step: int | None = Field(default=None, ge=1, le=200)
+    limit: int = Field(default=6, ge=1, le=12)
+
+
+class SourceOut(CamelModel):
+    id: str
+    kind: str
+    title: str
+    text: str
+    journey_id: str | None = None
+    step: int | None = None
+    score: float
+
+
+class RetrieveOut(CamelModel):
+    sources: list[SourceOut]
+    method: str
 
 
 class AiStatusOut(CamelModel):
@@ -199,6 +228,14 @@ class McqItem(CamelModel):
         return self
 
 
+class SourceRefIn(CamelModel):
+    n: int = Field(ge=1, le=99)
+    title: str = Field(max_length=400)
+    kind: str = Field(max_length=20)
+    journey_id: str | None = Field(default=None, max_length=36)
+    step: int | None = Field(default=None, ge=1, le=200)
+
+
 class ChatMessage(CamelModel):
     role: Literal["user", "ai"]
     # Room for long answers with code and tables.
@@ -206,6 +243,8 @@ class ChatMessage(CamelModel):
     diagram: str | None = Field(default=None, max_length=60)
     # The AI teacher's private notes about the learner, carried into its next answer.
     memory: str | None = Field(default=None, max_length=1500)
+    # The sources (lesson passages and other course material) this answer cited.
+    sources: list[SourceRefIn] | None = Field(default=None, max_length=12)
 
 
 class StepIn(CamelModel):

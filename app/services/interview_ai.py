@@ -23,6 +23,15 @@ MAX_EXAMPLE_CHARS = 2000
 ANSWER_TOKENS = 1200
 
 
+def _language_rule(language: str) -> str:
+    if not language or language == "English":
+        return ""
+    return (
+        f"\nWrite every text value (strengths, missingConcepts, suggestions, strongerExample) in {language}, "
+        "in its own script, keeping technical terms and code as they are. Keep the JSON keys in English."
+    )
+
+
 def _prompt(question: dict[str, Any], text: str, timed_out: bool) -> str:
     technical = question.get("category") == "technical"
     accuracy = '"accuracy": integer 0-10 (technical correctness), ' if technical else '"accuracy": null, '
@@ -36,12 +45,13 @@ Candidate's answer: {text}
 First decide whether the answer is relevant. It is NOT relevant if it does not address this question at all:
 it is about a different subject, is nonsense or random text, or only repeats the question. A weak, vague,
 partly wrong or incomplete answer that is about this question IS relevant; score it low instead.
+The answer may be written in any language (for example Tamil, Hindi or French); judge what it says, not the language.
 
 Then score each item from 0 (missing or wrong) to 10 (excellent), as a real interviewer would. An answer that
 is off-topic or wrong scores low however long it is; a short answer that is correct and complete can score high.
 
 Respond with JSON only, in exactly this shape:
-{{"relevant": true or false, "relevance": integer 0-10 (does it answer the question asked), {accuracy}"completeness": integer 0-10 (covers the key points), "clarity": integer 0-10 (clear and well organised), "strengths": [up to 3 short, specific strengths of this answer], "missingConcepts": [up to 3 key points the answer missed or got wrong], "suggestions": [up to 3 short, practical tips to improve this answer], "strongerExample": "a strong answer to this question in the candidate's voice, under 150 words"}}"""
+{{"relevant": true or false, "relevance": integer 0-10 (does it answer the question asked), {accuracy}"completeness": integer 0-10 (covers the key points), "clarity": integer 0-10 (clear and well organised), "strengths": [up to 3 short, specific strengths of this answer], "missingConcepts": [up to 3 key points the answer missed or got wrong], "suggestions": [up to 3 short, practical tips to improve this answer], "strongerExample": "a strong answer to this question in the candidate's voice, under 150 words"}}{_language_rule(str(question.get("language") or "English"))}"""
 
 
 def _score(value: Any) -> int:

@@ -62,7 +62,8 @@ def score_answer(question: dict[str, Any], text: str) -> dict[str, Any] | None:
     state = (
         f"Interview question: {question.get('text', '')}\n"
         f"Reference answer: {model_answer}\n"
-        f"Candidate answer: {text}"
+        f"Candidate answer: {text}\n"
+        "The answer may be written in any language (for example Tamil, Hindi or French); judge what it says, not the language."
     )
     questions: dict[str, Any] = {
         "relevance": {"type": "score", "instructions": "How well the candidate answer addresses the question.", "criteria": SCORE_LABELS},
@@ -111,7 +112,10 @@ def grade_submission(task_title: str, criteria: list[str], submission: str, fmt:
 
     kind = "The learner's code" if fmt == "code" else "The learner's written steps"
     output = f"\n\nOutput when the code was run:\n{run_output or '(no output)'}" if run_output is not None else ""
-    state = f"Task: {task_title}\n{kind}:\n{submission}{output}"
+    state = (
+        f"Task: {task_title}\n{kind}:\n{submission}{output}\n\n"
+        "The submission may be written in any language (for example Tamil, Hindi or French); judge what it says, not the language."
+    )
     questions: dict[str, Any] = {
         f"criterion_{i + 1}": {
             "type": "score",

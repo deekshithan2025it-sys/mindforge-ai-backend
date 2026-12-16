@@ -5,6 +5,7 @@ NVIDIA-hosted chat model is used, and an NVIDIA vision model when the messages c
 """
 from __future__ import annotations
 
+import itertools
 import json
 import re
 import time
@@ -271,6 +272,14 @@ def _stream_nvidia(system: str, messages: list[dict[str, Any]], max_tokens: int)
             _failed_at[model] = time.monotonic()
             error = exc
             continue
+        # A model can accept the request and then send nothing (overloaded, or the stream breaks).
+        # Wait for the first words, so an empty model is skipped like one that is down.
+        pieces = _pieces(client, response, _nvidia_piece)
+        first = next(pieces, None)
+        if first is None:
+            _failed_at[model] = time.monotonic()
+            error = AIError("The AI service returned an empty answer.")
+            continue
         _failed_at.pop(model, None)
-        return _pieces(client, response, _nvidia_piece)
+        return itertools.chain([first], pieces)
     raise error or AIError("No NVIDIA chat model is configured.")

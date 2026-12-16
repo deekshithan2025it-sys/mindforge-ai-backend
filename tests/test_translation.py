@@ -39,7 +39,7 @@ def test_large_requests_are_split_into_batches(monkeypatch, client, headers):
     texts = [f"Item number {i}" for i in range(95)]
     response = client.post("/api/v1/ai/translate", json={"language": "French", "texts": texts}, headers=headers)
     assert response.json()["translations"][94] == "[ta] Item number 94"
-    assert len(calls) == 3 and max(len(c) for c in calls) <= translation.BATCH_ITEMS
+    assert len(calls) == -(-95 // translation.BATCH_ITEMS) and max(len(c) for c in calls) <= translation.BATCH_ITEMS
 
 
 def test_a_bad_reply_leaves_those_texts_in_english(monkeypatch, client, headers):
@@ -52,6 +52,7 @@ def test_a_bad_reply_leaves_those_texts_in_english(monkeypatch, client, headers)
     monkeypatch.setattr(translation, "complete", broken)
     response = client.post("/api/v1/ai/translate", json={"language": "French", "texts": ["Good text", "Broken text"]}, headers=headers)
     assert response.json()["translations"] == ["[fr] Good text", "Broken text"]
+    assert response.json()["missing"] == [1]
     # The failed text was not cached, so it is tried again next time.
     monkeypatch.setattr(translation, "complete", fake_model([]))
     retry = client.post("/api/v1/ai/translate", json={"language": "French", "texts": ["Broken text"]}, headers=headers)
@@ -76,3 +77,49 @@ def test_rejects_a_reply_that_does_not_match(monkeypatch, reply):
     monkeypatch.setattr(translation, "complete", lambda *_: reply)
     with pytest.raises(AIError):
         translation._ask("Tamil", ["One", "Two"])
+
+
+def test_english_given_back_is_not_a_tamil_translation(monkeypatch, client, headers):
+    """A model that returns the English unchanged has not translated it: report it, do not cache it."""
+    def echo(system, messages, max_tokens):
+        texts = json.loads(messages[0]["content"][messages[0]["content"].index("["):])
+        return json.dumps([t if t == "Machine learning" else f"[ta] {t}" for t in texts])
+
+    monkeypatch.setattr(translation, "complete", echo)
+    body = {"language": "Tamil", "texts": ["Machine learning", "Deep dive"]}
+    data = client.post("/api/v1/ai/translate", json=body, headers=headers).json()
+    assert data["translations"] == ["Machine learning", "[ta] Deep dive"] and data["missing"] == [0]
+
+    # Next time a working translation replaces it and is cached.
+    monkeypatch.setattr(translation, "complete", fake_model([]))
+    data = client.post("/api/v1/ai/translate", json=body, headers=headers).json()
+    assert data["translations"][0] == "[ta] Machine learning" and data["missing"] == []
+
+
+def test_an_old_untranslated_cache_entry_is_replaced(monkeypatch, client, headers):
+    from app.database import SessionLocal
+    from app.models import Translation
+
+    with SessionLocal() as db:
+        db.add(Translation(language="Hindi", source_hash=translation._key("Deep learning"), source="Deep learning", translated="Deep learning"))
+        db.commit()
+    monkeypatch.setattr(translation, "complete", fake_model([]))
+    data = client.post("/api/v1/ai/translate", json={"language": "Hindi", "texts": ["Deep learning"]}, headers=headers).json()
+    assert data["translations"] == ["[ta] Deep learning"]
+    with SessionLocal() as db:
+        assert db.get(Translation, ("Hindi", translation._key("Deep learning"))).translated == "[ta] Deep learning"
+
+
+def test_indian_scripts_get_room_for_longer_output(monkeypatch):
+    budgets = {}
+
+    def record(system, messages, max_tokens):
+        budgets[messages[0]["content"].split("into ")[1].split(".")[0]] = max_tokens
+        texts = json.loads(messages[0]["content"][messages[0]["content"].index("["):])
+        return json.dumps([f"x {t}" for t in texts])
+
+    monkeypatch.setattr(translation, "complete", record)
+    text = ["word " * 200]
+    translation._translate_batch("Tamil", text)
+    translation._translate_batch("French", text)
+    assert budgets["Tamil"] > 2 * budgets["French"]

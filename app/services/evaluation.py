@@ -33,6 +33,11 @@ def looks_irrelevant(question: dict[str, Any], text: str) -> bool:
     story for a behavioural or HR question can share no words with the question."""
     if question.get("category") != "technical":
         return False
+    # Answers may be written in the learner's language (Tamil, Hindi...). Words in another script cannot
+    # be compared with the English question, so such an answer is never judged irrelevant here.
+    letters = re.findall(r"[^\W\d_]", text)
+    if letters and sum(1 for ch in letters if ch.isascii()) < len(letters) * 0.6:
+        return False
     answer = _key_words(text)
     if len(answer) < MIN_WORDS_TO_JUDGE:
         return False
