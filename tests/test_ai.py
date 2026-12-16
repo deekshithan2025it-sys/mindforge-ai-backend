@@ -117,7 +117,7 @@ def _nvidia_only(monkeypatch, content="Hi! What would you like to learn?"):
         sent.update(url=url, headers=headers, body=json)
         return FakeResponse()
 
-    settings = replace(get_settings(), anthropic_api_key="", nvidia_api_key="nv-key", nvidia_chat_model="chat-model")
+    settings = replace(get_settings(), anthropic_api_key="", nvidia_api_key="nv-key", nvidia_chat_model="chat-model", nvidia_vision_model="vision-model")
     monkeypatch.setattr(ai_service, "get_settings", lambda: settings)
     monkeypatch.setattr(ai_service.httpx, "post", fake_post)
     return sent
@@ -143,7 +143,7 @@ def test_service_uses_the_nvidia_chat_model_without_an_anthropic_key(monkeypatch
         {"role": "user", "content": "What is\na list?"},
     ]
     assert ai_service.ai_enabled() is True
-    assert ai_service.vision_enabled() is False
+    assert ai_service.vision_enabled() is True
 
 
 def test_nvidia_chat_strips_reasoning(monkeypatch):
@@ -157,12 +157,18 @@ def test_nvidia_chat_rejects_an_empty_answer(monkeypatch):
         ai_service.complete("", [{"role": "user", "content": "hi"}], 50)
 
 
-def test_nvidia_chat_cannot_read_images(monkeypatch):
+def test_images_go_to_the_nvidia_vision_model(monkeypatch):
     sent = _nvidia_only(monkeypatch)
     image = {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "AAAA"}}
-    with pytest.raises(AIUnavailable):
-        ai_service.complete("", [{"role": "user", "content": [image]}], 50)
-    assert sent == {}
+    text = {"type": "text", "text": "Does this show a chart?"}
+    ai_service.complete("", [{"role": "user", "content": [image, text]}], 50)
+    assert sent["body"]["model"] == "vision-model"
+    assert sent["body"]["messages"] == [
+        {"role": "user", "content": [
+            {"type": "image_url", "image_url": {"url": "data:image/png;base64,AAAA"}},
+            {"type": "text", "text": "Does this show a chart?"},
+        ]},
+    ]
 
 
 def test_complete_is_unavailable_without_any_key(monkeypatch):

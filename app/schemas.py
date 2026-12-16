@@ -97,7 +97,7 @@ class ActivityOut(CamelModel):
 class AiMessageIn(CamelModel):
     role: Literal["user", "assistant"]
     # Plain text, or content blocks (text and base64 images) for marking screenshots.
-    content: Annotated[str, Field(max_length=20000)] | Annotated[list[dict[str, Any]], Field(max_length=8)]
+    content: Annotated[str, Field(max_length=20000)] | Annotated[list[dict[str, Any]], Field(max_length=24)]
 
 
 class AiMessagesIn(CamelModel):

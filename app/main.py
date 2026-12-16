@@ -10,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from . import models  # noqa: F401  (registers the tables with Base)
 from .config import get_settings
 from .database import Base, engine
-from .routers import ai, auth, content, interviews, journeys, questions, reminders
+from .routers import ai, auth, content, files, interviews, journeys, questions, reminders
 
 API_PREFIX = "/api/v1"
 
@@ -44,6 +44,7 @@ def create_app() -> FastAPI:
     app.include_router(ai.router, prefix=API_PREFIX)
     app.include_router(questions.router, prefix=API_PREFIX)
     app.include_router(content.router, prefix=API_PREFIX)
+    app.include_router(files.router, prefix=API_PREFIX)
 
     @app.get("/health", tags=["system"])
     def health() -> dict[str, str]:

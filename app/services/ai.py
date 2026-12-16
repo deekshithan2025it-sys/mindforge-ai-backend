@@ -1,8 +1,7 @@
 """Calls the AI chat service from the server, so the API key never reaches the browser.
 
 Anthropic is used when ANTHROPIC_API_KEY is set. Otherwise, when NVIDIA_API_KEY is set, the
-NVIDIA-hosted chat model is used. The NVIDIA chat model reads text only, so marking screenshots
-still needs the Anthropic key.
+NVIDIA-hosted chat model is used, and an NVIDIA vision model when the messages contain images.
 """
 from __future__ import annotations
 
@@ -37,8 +36,9 @@ def ai_enabled() -> bool:
 
 
 def vision_enabled() -> bool:
-    """Whether the AI can read images (screenshots). Only the Anthropic model is used for that."""
-    return bool(get_settings().anthropic_api_key)
+    """Whether the AI can read images (screenshots, scanned pages): Anthropic, or an NVIDIA vision model."""
+    settings = get_settings()
+    return bool(settings.anthropic_api_key or settings.nvidia_api_key)
 
 
 def complete(system: str, messages: list[dict[str, Any]], max_tokens: int) -> str:
@@ -72,32 +72,49 @@ def _complete_anthropic(system: str, messages: list[dict[str, Any]], max_tokens:
     return "".join(block.get("text", "") for block in blocks if isinstance(block, dict)).strip()
 
 
-def _text_only(content: str | list[dict[str, Any]]) -> str:
-    """Turns Anthropic-style content into plain text. Images cannot be sent to the chat model."""
+def _openai_content(content: str | list[dict[str, Any]]) -> str | list[dict[str, Any]]:
+    """Turns Anthropic-style content (text and base64 image blocks) into the OpenAI format NVIDIA uses."""
     if isinstance(content, str):
         return content
-    parts: list[str] = []
+    parts: list[dict[str, Any]] = []
     for block in content:
         if not isinstance(block, dict):
             continue
-        if block.get("type") == "image":
-            raise AIUnavailable("Reading images needs the Anthropic AI, which is not set up on the server.")
         if block.get("type") == "text":
-            parts.append(str(block.get("text", "")))
-    return "\n".join(parts)
+            parts.append({"type": "text", "text": str(block.get("text", ""))})
+        elif block.get("type") == "image":
+            source = block.get("source") or {}
+            media = str(source.get("media_type", "image/jpeg"))
+            parts.append({"type": "image_url", "image_url": {"url": f"data:{media};base64,{source.get('data', '')}"}})
+    # Text-only content is sent as one string, which every model accepts.
+    if all(p["type"] == "text" for p in parts):
+        return "\n".join(p["text"] for p in parts)
+    return parts
 
 
-def _chat_models() -> list[str]:
-    return [m.strip() for m in get_settings().nvidia_chat_model.split(",") if m.strip()]
+def _has_images(messages: list[dict[str, Any]]) -> bool:
+    return any(
+        isinstance(m.get("content"), list) and any(isinstance(b, dict) and b.get("type") == "image" for b in m["content"])
+        for m in messages
+    )
+
+
+def _nvidia_chat(system: str, messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    chat: list[dict[str, Any]] = [{"role": "system", "content": system}] if system else []
+    chat.extend({"role": m["role"], "content": _openai_content(m["content"])} for m in messages)
+    return chat
+
+
+def _models_for(messages: list[dict[str, Any]]) -> list[str]:
+    """Vision models when the messages contain images, otherwise the chat models."""
+    settings = get_settings()
+    names = settings.nvidia_vision_model if _has_images(messages) else settings.nvidia_chat_model
+    return [m.strip() for m in names.split(",") if m.strip()]
 
 
 def _complete_nvidia(system: str, messages: list[dict[str, Any]], max_tokens: int) -> str:
-    chat: list[dict[str, str]] = []
-    if system:
-        chat.append({"role": "system", "content": system})
-    chat.extend({"role": m["role"], "content": _text_only(m["content"])} for m in messages)
-
-    models = _chat_models()
+    chat = _nvidia_chat(system, messages)
+    models = _models_for(messages)
     now = time.monotonic()
     # Models that failed recently go last, so a model that is down does not slow every reply.
     order = sorted(models, key=lambda m: _failed_at.get(m, -SKIP_FAILED_SECONDS) > now - SKIP_FAILED_SECONDS)
@@ -123,7 +140,7 @@ CHAT_TIMEOUT_SECONDS = 20.0
 CHAT_TOKENS_PER_SECOND = 50.0
 
 
-def _call_nvidia_chat(model: str, chat: list[dict[str, str]], max_tokens: int) -> str:
+def _call_nvidia_chat(model: str, chat: list[dict[str, Any]], max_tokens: int) -> str:
     settings = get_settings()
     headers = {"Authorization": f"Bearer {settings.nvidia_api_key}", "Accept": "application/json"}
     body = {
@@ -233,12 +250,11 @@ def _stream_anthropic(system: str, messages: list[dict[str, Any]], max_tokens: i
 
 def _stream_nvidia(system: str, messages: list[dict[str, Any]], max_tokens: int) -> Iterator[str]:
     settings = get_settings()
-    chat: list[dict[str, str]] = [{"role": "system", "content": system}] if system else []
-    chat.extend({"role": m["role"], "content": _text_only(m["content"])} for m in messages)
+    chat = _nvidia_chat(system, messages)
     headers = {"Authorization": f"Bearer {settings.nvidia_api_key}", "Accept": "text/event-stream"}
 
     now = time.monotonic()
-    order = sorted(_chat_models(), key=lambda m: _failed_at.get(m, -SKIP_FAILED_SECONDS) > now - SKIP_FAILED_SECONDS)
+    order = sorted(_models_for(messages), key=lambda m: _failed_at.get(m, -SKIP_FAILED_SECONDS) > now - SKIP_FAILED_SECONDS)
     error: AIError | None = None
     for model in order:
         body = {

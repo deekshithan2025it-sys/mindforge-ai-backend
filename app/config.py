@@ -21,6 +21,8 @@ DEFAULT_NVIDIA_MODEL = "perplexity-ai/pplx-decider-v1.3"
 # NVIDIA-hosted chat models, used for the teacher and lessons when there is no Anthropic key.
 # Comma-separated: the first is tried first, the others are backups if it is down.
 DEFAULT_NVIDIA_CHAT_MODEL = "qwen/qwen4-35b-a3b,minimaxai/minimax-m3.1-flash"
+# NVIDIA-hosted models that can read images (screenshots, scanned pages), tried in order.
+DEFAULT_NVIDIA_VISION_MODEL = "qwen/qwen4-35b-a3b,nvidia/nemotron-3.5-super-vl-120b-a12b"
 
 
 def _split_csv(value: str) -> tuple[str, ...]:
@@ -49,6 +51,7 @@ class Settings:
     nvidia_api_key: str
     nvidia_decision_model: str
     nvidia_chat_model: str
+    nvidia_vision_model: str
 
 
 @lru_cache
@@ -72,4 +75,5 @@ def get_settings() -> Settings:
         nvidia_api_key=os.getenv("NVIDIA_API_KEY", "").strip(),
         nvidia_decision_model=os.getenv("NVIDIA_DECISION_MODEL", DEFAULT_NVIDIA_MODEL).strip() or DEFAULT_NVIDIA_MODEL,
         nvidia_chat_model=os.getenv("NVIDIA_CHAT_MODEL", DEFAULT_NVIDIA_CHAT_MODEL).strip() or DEFAULT_NVIDIA_CHAT_MODEL,
+        nvidia_vision_model=os.getenv("NVIDIA_VISION_MODEL", DEFAULT_NVIDIA_VISION_MODEL).strip() or DEFAULT_NVIDIA_VISION_MODEL,
     )
