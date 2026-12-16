@@ -1,7 +1,8 @@
-"""AI Mock Interview records: create, save progress, submit for (mock) evaluation, abandon."""
+"""AI Mock Interview records: create, save progress, submit for AI (or mock) evaluation, abandon."""
 from __future__ import annotations
 
-from typing import Any
+from concurrent.futures import ThreadPoolExecutor
+from typing import Any, Callable
 
 from fastapi import APIRouter, HTTPException, Response, status
 from sqlalchemy import select
@@ -9,9 +10,13 @@ from sqlalchemy import select
 from ..deps import CurrentUser, DbSession
 from ..models import Interview, utcnow
 from ..schemas import AnswerOut, InterviewCreate, InterviewOut, InterviewPatch
-from ..services.ai import AIError, AIUnavailable
+from ..services.ai import AIError, AIUnavailable, ai_enabled
 from ..services.decisions import decision_enabled, score_answer
 from ..services.evaluation import evaluate_answer
+from ..services.interview_ai import ai_evaluate_answer
+
+# Answers are marked at the same time, so a long interview does not take minutes.
+PARALLEL_SCORING = 5
 
 router = APIRouter(prefix="/interviews", tags=["interviews"])
 
@@ -121,22 +126,15 @@ def submit_interview(interview_id: str, user: CurrentUser, db: DbSession) -> Int
         raise HTTPException(status_code=409, detail="This interview was replaced by a newer one.")
 
     given = {answer["questionId"]: answer for answer in interview.answers}
-    results: list[dict[str, Any]] = []
-    ai_scored = 0
-    ai_failed = False
+    entries: list[tuple[dict[str, Any], str, bool]] = []
     for question in interview.questions:
         answer = given.get(question["id"], {"text": "", "timedOut": False})
-        text = str(answer.get("text", ""))
-        timed_out = bool(answer.get("timedOut", False))
-        evaluation = None
-        # Only answers with text go to the AI model. Empty answers score zero either way.
-        if text.strip() and decision_enabled() and not ai_failed:
-            try:
-                evaluation = score_answer(question, text)
-                ai_scored += 1
-            except (AIError, AIUnavailable):
-                # Fall back to the mock scorer for the rest of this submission.
-                ai_failed = True
+        entries.append((question, str(answer.get("text", "")), bool(answer.get("timedOut", False))))
+
+    ai_results = _ai_evaluations(entries)
+    results: list[dict[str, Any]] = []
+    for index, (question, text, timed_out) in enumerate(entries):
+        evaluation = ai_results.get(index) if ai_results is not None else None
         if evaluation is None:
             evaluation = evaluate_answer(question, text, timed_out)
         results.append(
@@ -154,11 +152,45 @@ def submit_interview(interview_id: str, user: CurrentUser, db: DbSession) -> Int
     interview.answers = results
     interview.overall = round(sum(scores) / len(scores), 1) if scores else 0.0
     interview.completed_at = utcnow()
-    # "ai" only when every answer that had text was scored by the model.
-    interview.evaluator = "ai" if ai_scored and not ai_failed else "mock"
+    # "ai" only when every answer that had text was scored by the AI.
+    interview.evaluator = "ai" if ai_results else "mock"
     db.commit()
     db.refresh(interview)
     return _out(interview)
+
+
+def _scorer() -> Callable[[dict[str, Any], str, bool], dict[str, Any] | None] | None:
+    """The best available AI scorer: the chat model (written feedback), else the decision model (scores only)."""
+    if ai_enabled():
+        return ai_evaluate_answer
+    if decision_enabled():
+        return lambda question, text, _timed_out: score_answer(question, text)
+    return None
+
+
+def _ai_evaluations(entries: list[tuple[dict[str, Any], str, bool]]) -> dict[int, dict[str, Any]] | None:
+    """AI evaluations of every answer that has text, by position. None if the AI is off or could not
+    mark every answer: then the whole interview uses the mock scorer, so one record is never a mix."""
+    scorer = _scorer()
+    answered = [i for i, (_, text, _) in enumerate(entries) if text.strip()]
+    if scorer is None or not answered:
+        return None
+
+    def attempt(index: int) -> dict[str, Any] | None:
+        question, text, timed_out = entries[index]
+        try:
+            return scorer(question, text, timed_out)
+        except (AIError, AIUnavailable):
+            return None
+
+    with ThreadPoolExecutor(max_workers=min(PARALLEL_SCORING, len(answered))) as pool:
+        found = dict(zip(answered, pool.map(attempt, answered)))
+    # One more try for any answer the model failed on (for example a reply that was not valid JSON).
+    for index in [i for i, evaluation in found.items() if evaluation is None]:
+        found[index] = attempt(index)
+    if any(evaluation is None for evaluation in found.values()):
+        return None
+    return {i: evaluation for i, evaluation in found.items() if evaluation is not None}
 
 
 @router.post("/{interview_id}/abandon", status_code=status.HTTP_204_NO_CONTENT)

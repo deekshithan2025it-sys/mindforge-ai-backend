@@ -6,11 +6,38 @@ Results are labelled as mock everywhere they are shown. To use a real AI evaluat
 """
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from ..schemas import QuestionEvaluationOut
 
 EVALUATION_LABEL = "Mock Evaluation – Not AI Generated"
+
+
+IRRELEVANT_TIP = "Answer the question that was asked: read it again and respond to its main point."
+# Answers this long that share no meaningful word with the question or reference answer are off-topic.
+MIN_WORDS_TO_JUDGE = 6
+_COMMON = set(
+    "about after also because been being could does doing done from have having here into just like make made many more most much must need only other over some such than that their them then there these they this those through very want were what when where which while will with would your yours really thing things think know good well time".split()
+)
+
+
+def _key_words(text: str) -> set[str]:
+    words = re.findall(r"[a-z0-9]+", text.lower())
+    return {re.sub(r"(ing|ed|es|s)$", "", w) for w in words if len(w) >= 4 and w not in _COMMON}
+
+
+def looks_irrelevant(question: dict[str, Any], text: str) -> bool:
+    """A cautious check used without the AI: true only for a substantial answer with no word in
+    common with the question or its reference answer. Technical questions only: a good personal
+    story for a behavioural or HR question can share no words with the question."""
+    if question.get("category") != "technical":
+        return False
+    answer = _key_words(text)
+    if len(answer) < MIN_WORDS_TO_JUDGE:
+        return False
+    topic = _key_words(f"{question.get('text', '')} {question.get('modelAnswer', '')}")
+    return not (answer & topic)
 
 
 def _clamp(value: int) -> int:
@@ -34,6 +61,21 @@ def evaluate_answer(question: dict[str, Any], text: str, timed_out: bool) -> dic
             missing_concepts=["No answer was given."],
             suggestions=["Give a partial answer if you are unsure. Some answer is better than none."],
             stronger_example=model_answer,
+        )
+        return evaluation.model_dump(by_alias=True)
+
+    if looks_irrelevant(question, text):
+        evaluation = QuestionEvaluationOut(
+            relevance=0,
+            accuracy=0 if is_technical else None,
+            completeness=0,
+            clarity=0,
+            overall=0,
+            strengths=[],
+            missing_concepts=[],
+            suggestions=[IRRELEVANT_TIP],
+            stronger_example=model_answer,
+            irrelevant=True,
         )
         return evaluation.model_dump(by_alias=True)
 

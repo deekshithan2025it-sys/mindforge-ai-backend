@@ -385,6 +385,8 @@ class QuestionEvaluationOut(CamelModel):
     missing_concepts: list[str]
     suggestions: list[str]
     stronger_example: str
+    # True when the answer does not address the question at all. Older records have no value.
+    irrelevant: bool = False
 
 
 class AnswerOut(CamelModel):
