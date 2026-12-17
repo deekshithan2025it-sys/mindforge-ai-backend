@@ -51,6 +51,9 @@ class Journey(Base):
     track: Mapped[str | None] = mapped_column(String(80), nullable=True)
     task_format: Mapped[str | None] = mapped_column(String(20), nullable=True)
     certified: Mapped[bool] = mapped_column(Boolean, default=False)
+    # The language the lessons were written in, recorded when the journey is created. It belongs to
+    # the journey, not to the user's interface setting. NULL for journeys created before it existed.
+    language: Mapped[str | None] = mapped_column(String(40), nullable=True)
     final_score: Mapped[int | None] = mapped_column(Integer, nullable=True)
     final_task_score: Mapped[int | None] = mapped_column(Integer, nullable=True)
     final_task_notes: Mapped[list[str]] = mapped_column(JSON, default=list)

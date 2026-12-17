@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Annotated, Any, Literal
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, computed_field, model_validator
 from pydantic.alias_generators import to_camel
 
 
@@ -20,6 +20,8 @@ StepStatus = Literal["pending", "in_progress", "completed"]
 AssessStatus = Literal["not_attempted", "in_progress", "completed", "skipped"]
 TaskFormat = Literal["code", "screenshot", "text"]
 Bucket = Literal["skill", "subject", "object"]
+# Languages a course can be taught in. Kept in step with COURSE_LANGUAGES in the frontend.
+CourseLanguage = Literal["English", "Tamil", "Hindi", "Malayalam", "Telugu", "Kannada", "Bengali", "Marathi", "Gujarati"]
 InterviewCategory = Literal["technical", "hr", "behavioral", "general"]
 InterviewDifficulty = Literal["beginner", "intermediate", "advanced"]
 InterviewRole = Literal["python", "java", "frontend", "backend", "fullstack", "aiml", "data"]
@@ -295,6 +297,7 @@ class JourneyCreate(CamelModel):
     track: str | None = Field(default=None, max_length=80)
     task_format: TaskFormat | None = None
     certified: bool = False
+    language: CourseLanguage | None = None
     attempt: int = Field(default=1, ge=1, le=99)
     previous_attempt_id: str | None = Field(default=None, max_length=36)
     steps: list[StepIn] = Field(min_length=1, max_length=60)
@@ -307,6 +310,15 @@ class JourneyCreate(CamelModel):
         return self
 
 
+class CertificateOut(CamelModel):
+    earned: int
+    maximum: int
+    percentage: float
+    completed: bool
+    eligible: bool
+    grade: str | None
+
+
 class JourneyOut(CamelModel):
     id: str
     topic: str
@@ -316,6 +328,7 @@ class JourneyOut(CamelModel):
     track: str | None
     task_format: TaskFormat | None
     certified: bool
+    language: str | None
     final_score: int | None
     final_task_score: int | None
     final_task_notes: list[str]
@@ -328,6 +341,18 @@ class JourneyOut(CamelModel):
     closed_at: UtcDateTime | None
     created_at: UtcDateTime
     steps: list[StepOut]
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def certificate(self) -> CertificateOut:
+        """Eligibility and overall grade, calculated from the scores above (not stored)."""
+        from .services.certificates import certificate_for
+
+        r = certificate_for(self)
+        return CertificateOut(
+            earned=r.earned, maximum=r.maximum, percentage=r.percentage,
+            completed=r.completed, eligible=r.eligible, grade=r.grade,
+        )
 
 
 class StepUpdate(CamelModel):

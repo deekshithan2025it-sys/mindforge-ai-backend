@@ -42,6 +42,7 @@ def create_journey(payload: JourneyCreate, user: CurrentUser, db: DbSession) -> 
         track=payload.track,
         task_format=payload.task_format,
         certified=payload.certified,
+        language=payload.language,
         attempt=payload.attempt,
         previous_attempt_id=payload.previous_attempt_id,
     )
