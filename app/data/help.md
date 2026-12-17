@@ -26,7 +26,7 @@ The Interview section runs practice interviews. Choose the type of interview, th
 The Library collects your bookmarked lessons, your lesson notes and your study reminders. History lists all your journeys and attempts with their marks. Profile holds your personal details.
 
 ## Settings, languages and reading aloud
-In Settings you can choose the language (English, Tamil, Hindi, Malayalam, Telugu or French), the font size and type, light or dark theme, large text, and the read-aloud voice. In a language other than English the whole interface is translated by AI, Nova and every AI answer reply in that language, and lessons are read aloud in that language when your device has a voice for it.
+In Settings you can choose the language (English, Tamil, Hindi, Malayalam, Telugu or French), the font size and type, light or dark theme, large text, and the read-aloud voice. In a language other than English the whole interface is shown in that language using translations built into the app (no AI, and it works without the internet). New journeys are written in that language, Nova replies in it, and lessons are read aloud in it when your device has a voice for it. Lessons written earlier in English stay in English.
 
 ## Ask Nova
 Ask Nova is the general AI assistant, available from the menu. It answers questions about any of your journeys, the course library, interview preparation and how to use MindForge AI, and shows the sources it used.
