@@ -21,7 +21,7 @@ AssessStatus = Literal["not_attempted", "in_progress", "completed", "skipped"]
 TaskFormat = Literal["code", "screenshot", "text"]
 Bucket = Literal["skill", "subject", "object"]
 # Languages a course can be taught in. Kept in step with COURSE_LANGUAGES in the frontend.
-CourseLanguage = Literal["English", "Tamil", "Hindi", "Malayalam", "Telugu", "Kannada", "Bengali", "Marathi", "Gujarati"]
+CourseLanguage = Literal["English", "Tamil", "Hindi", "Malayalam", "Telugu"]
 InterviewCategory = Literal["technical", "hr", "behavioral", "general"]
 InterviewDifficulty = Literal["beginner", "intermediate", "advanced"]
 InterviewRole = Literal["python", "java", "frontend", "backend", "fullstack", "aiml", "data"]

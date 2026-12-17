@@ -102,7 +102,7 @@ def test_knowledge_track_gets_no_certificate(client, headers):
     assert cert["completed"] is True and cert["eligible"] is False and cert["grade"] is None
 
 
-@pytest.mark.parametrize("language", ["English", "Tamil", "Hindi", "Malayalam", "Telugu", "Kannada", "Bengali", "Marathi", "Gujarati"])
+@pytest.mark.parametrize("language", ["English", "Tamil", "Hindi", "Malayalam", "Telugu"])
 def test_course_language_is_stored_with_the_journey(client, headers, language):
     payload = journey_payload()
     payload["language"] = language
@@ -130,4 +130,11 @@ def test_journey_without_a_language_stays_unknown(client, headers):
 def test_unsupported_language_is_rejected(client, headers):
     payload = journey_payload()
     payload["language"] = "Klingon"
+    assert client.post("/api/v1/journeys", headers=headers, json=payload).status_code == 422
+
+
+@pytest.mark.parametrize("language", ["Kannada", "Bengali", "Marathi", "Gujarati", "French"])
+def test_only_the_app_languages_are_offered_for_courses(client, headers, language):
+    payload = journey_payload()
+    payload["language"] = language
     assert client.post("/api/v1/journeys", headers=headers, json=payload).status_code == 422
