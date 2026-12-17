@@ -119,17 +119,6 @@ class DecisionIn(CamelModel):
     questions: dict[str, Any] = Field(min_length=1)
 
 
-class TranslateIn(CamelModel):
-    language: str = Field(min_length=1, max_length=40)
-    texts: list[Annotated[str, Field(max_length=5000)]] = Field(min_length=1, max_length=200)
-
-
-class TranslateOut(CamelModel):
-    translations: list[str]
-    # Positions of texts that could not be translated this time (returned unchanged; ask again later).
-    missing: list[int] = Field(default_factory=list)
-
-
 RetrieveScope = Literal["journey", "course", "interview", "help"]
 
 
