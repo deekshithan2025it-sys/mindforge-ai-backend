@@ -96,12 +96,33 @@ def score_answer(question: dict[str, Any], text: str) -> dict[str, Any] | None:
     }
 
 
-GRADE_PASS_RATING = 6  # A criterion counts as met when the model rates it at least this (1-10).
+# Each criterion is asked as a yes/no choice. Asked for a 1-10 rating instead, the model splits its
+# weight between "very weak" and "excellent", so averaging the ratings put correct work near 5/10.
+# The yes/no choice is decisive (about 99% either way) and judged a labelled test set correctly.
+GRADE_OPTIONS = {
+    "yes": "Yes, the submission meets this criterion.",
+    "no": "No, the submission does not meet this criterion.",
+}
+
+
+def _yes_probability(answer: Any) -> float:
+    """The model's probability (0-1) that a criterion is met."""
+    if not isinstance(answer, dict):
+        raise AIError("The decision service returned an answer that could not be read.")
+    probabilities = answer.get("probabilities")
+    if isinstance(probabilities, dict) and isinstance(probabilities.get("yes"), (int, float)):
+        return max(0.0, min(1.0, float(probabilities["yes"])))
+    choice = answer.get("choice")
+    if choice in GRADE_OPTIONS:
+        return 1.0 if choice == "yes" else 0.0
+    raise AIError("The decision service returned an answer that could not be read.")
 
 
 def grade_submission(task_title: str, criteria: list[str], submission: str, fmt: str, run_output: str | None) -> dict[str, Any]:
     """Marks one text or code submission against its criteria with the decision model.
 
+    Each criterion is met when the model says yes with at least even odds. The score (0-10) is ten
+    times the average probability of yes, so work that meets every criterion scores 10.
     Screenshots are not supported here: the decision model takes text only.
     Raises AIUnavailable when the model is not configured, AIError when the call fails.
     """
@@ -118,9 +139,9 @@ def grade_submission(task_title: str, criteria: list[str], submission: str, fmt:
     )
     questions: dict[str, Any] = {
         f"criterion_{i + 1}": {
-            "type": "score",
-            "instructions": f"Does the submission meet this passing criterion? {criterion}",
-            "criteria": SCORE_LABELS,
+            "type": "choice",
+            "instructions": f"Does the submission meet this criterion? {criterion}",
+            "criteria": GRADE_OPTIONS,
         }
         for i, criterion in enumerate(criteria)
     }
@@ -129,12 +150,12 @@ def grade_submission(task_title: str, criteria: list[str], submission: str, fmt:
     if not isinstance(answers, dict):
         raise AIError("The decision service returned an unexpected response.")
     try:
-        ratings = [_rating(answers[name]) for name in questions]
+        yes = [_yes_probability(answers[name]) for name in questions]
     except KeyError as exc:
         raise AIError("The decision service did not answer every criterion.") from exc
 
-    met = [rating >= GRADE_PASS_RATING for rating in ratings]
-    score = max(0, min(10, round(sum(ratings) / len(ratings)) - 1))
+    met = [p >= 0.5 for p in yes]
+    score = max(0, min(10, round(10 * sum(yes) / len(yes))))
     return {"score": score, "criteria": met, "feedback": f"{sum(met)} of {len(met)} criteria met."}
 
 

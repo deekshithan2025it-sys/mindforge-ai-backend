@@ -369,24 +369,56 @@ def test_status_reports_the_decision_model(client, headers, monkeypatch):
     assert client.get("/api/v1/ai/status", headers=headers).json() == {"enabled": False, "decisionEnabled": True, "visionEnabled": False}
 
 
-def test_grading_maps_model_ratings_to_criteria_and_score(monkeypatch):
+def _grade_with_replies(monkeypatch, yes_probabilities):
+    """Marks a submission with the decision model answering each criterion with these P(yes)."""
     from app.services import decisions
 
     monkeypatch.setattr(decisions, "get_settings", lambda: replace(get_settings(), nvidia_api_key="k", nvidia_decision_model="m"))
-    # Rating index 7 maps to rating 8, which meets the pass mark. Index 2 maps to rating 3, which does not.
-    replies = iter([7, 2])
+    sent = {}
 
     class Reply:
         status_code = 200
 
         def json(self):
-            return {"answers": {name: {"type": "score", "score": next(replies)} for name in ["criterion_1", "criterion_2"]}}
+            return {
+                "answers": {
+                    f"criterion_{i + 1}": {"type": "choice", "choice": "yes" if p >= 0.5 else "no", "probabilities": {"yes": p, "no": 1 - p}}
+                    for i, p in enumerate(yes_probabilities)
+                }
+            }
 
-    monkeypatch.setattr(decisions.httpx, "post", lambda *a, **k: Reply())
-    result = decisions.grade_submission("Task", ["c1", "c2"], "answer", "text", None)
+    def post(url, json, **kwargs):
+        sent.update(json)
+        return Reply()
+
+    monkeypatch.setattr(decisions.httpx, "post", post)
+    criteria = [f"c{i + 1}" for i in range(len(yes_probabilities))]
+    return decisions.grade_submission("Task", criteria, "answer", "text", None), sent
+
+
+def test_grading_asks_a_yes_or_no_question_per_criterion(monkeypatch):
+    _, sent = _grade_with_replies(monkeypatch, [0.99, 0.01])
+    assert set(sent["questions"]) == {"criterion_1", "criterion_2"}
+    for question in sent["questions"].values():
+        assert question["type"] == "choice"
+        assert set(question["criteria"]) == {"yes", "no"}
+
+
+def test_work_that_meets_every_criterion_scores_full_marks(monkeypatch):
+    result, _ = _grade_with_replies(monkeypatch, [0.99, 0.98])
+    assert result == {"score": 10, "criteria": [True, True], "feedback": "2 of 2 criteria met."}
+
+
+def test_grading_maps_yes_probabilities_to_criteria_and_score(monkeypatch):
+    result, _ = _grade_with_replies(monkeypatch, [0.99, 0.01])
     assert result["criteria"] == [True, False]
-    assert result["score"] == 5  # mean rating (8 + 3) / 2 = 5.5, rounds to 6, minus 1
+    assert result["score"] == 5  # ten times the average P(yes): 10 * (0.99 + 0.01) / 2
     assert result["feedback"] == "1 of 2 criteria met."
+
+
+def test_unrelated_work_scores_zero(monkeypatch):
+    result, _ = _grade_with_replies(monkeypatch, [0.0, 0.01])
+    assert result["score"] == 0 and result["criteria"] == [False, False]
 
 
 def test_grading_refuses_screenshots_without_calling_the_model(monkeypatch):
